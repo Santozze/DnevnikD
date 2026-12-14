@@ -39,7 +39,7 @@ class NextLessonsWidget : GlanceAppWidget() {
                     .background(ColorProvider(Color(0xFF202522)))
                     .cornerRadius(24.dp)
                     .padding(14.dp)
-                    .clickable(actionStartActivity<MainActivity>(context)),
+                    .clickable(actionStartActivity<MainActivity>()),
                 verticalAlignment = Alignment.Vertical.Top,
                 horizontalAlignment = Alignment.Horizontal.Start
             ) {
