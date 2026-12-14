@@ -1,11 +1,10 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
     namespace = "ru.santozze.dnevnik"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "ru.santozze.dnevnik"
         minSdk = 26
