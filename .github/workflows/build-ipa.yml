@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - "DnevnikDropsNext.zip"
+      - "ci/redesign.py"
+      - ".github/workflows/build-ipa.yml"
 
 permissions:
   contents: read
@@ -24,6 +26,9 @@ jobs:
           unzip -q DnevnikDropsNext.zip -d unpacked
           test -d unpacked/DnevnikDropsNext/Dnevnik.xcodeproj
           cp -R unpacked/DnevnikDropsNext/. .
+
+      - name: Apply redesigned interface and storyboard fix
+        run: python3 ci/redesign.py
 
       - name: Verify Xcode project
         run: |
