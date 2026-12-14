@@ -255,8 +255,8 @@ private struct OrganicBlobShape: Shape {
         let points: [CGPoint] = (0..<count).map { index in
             let angle = Double(index) * 2 * Double.pi / Double(count) - Double.pi / 2
             let wave = 1 + 0.055 * sin(Double(phase) + angle * 2.0) + 0.028 * cos(Double(phase) * 0.72 + angle * 3.0)
-            return CGPoint(x: rect.midX + cos(angle) * rect.width * 0.47 * wave,
-                           y: rect.midY + sin(angle) * rect.height * 0.47 * wave)
+            return CGPoint(x: rect.midX + CGFloat(cos(angle) * Double(rect.width) * 0.47 * wave),
+                           y: rect.midY + CGFloat(sin(angle) * Double(rect.height) * 0.47 * wave))
         }
         func midpoint(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
             CGPoint(x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5)
