@@ -129,6 +129,7 @@ private fun DnevnikApp() {
     val repository = remember(context) { DiaryRepository(context) }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var tasks by remember { mutableStateOf(repository.loadHomework()) }
+    var trashTasks by remember { mutableStateOf(repository.loadTrash()) }
     var grades by remember { mutableStateOf(repository.loadGrades()) }
     var gradeScale by remember { mutableStateOf(repository.loadGradeScale()) }
     var gradeHistory by remember { mutableStateOf(repository.loadGradeHistory()) }
@@ -185,7 +186,19 @@ private fun DnevnikApp() {
             )
             AppTab.HOMEWORK -> HomeworkScreen(
                 tasks = tasks,
+                trash = trashTasks,
                 onOpenTask = ::openTask,
+                onRestoreTask = { id ->
+                    if (repository.restoreHomework(id)) {
+                        tasks = repository.loadHomework()
+                        trashTasks = repository.loadTrash()
+                    }
+                },
+                onPurgeTask = { id ->
+                    if (repository.permanentlyDeleteHomework(id)) {
+                        trashTasks = repository.loadTrash()
+                    }
+                },
                 modifier = Modifier.padding(inset)
             )
             AppTab.LESSONS -> LessonsScreen(Modifier.padding(inset))
@@ -229,11 +242,14 @@ private fun DnevnikApp() {
             onSave = { updated ->
                 tasks = if (editingTask == null) tasks + updated else tasks.map { if (it.id == updated.id) updated else it }
                 repository.saveHomework(tasks)
+                tasks = repository.loadHomework()
+                trashTasks = repository.loadTrash()
                 showTaskEditor = false
             },
             onDelete = { id ->
-                tasks = tasks.filterNot { it.id == id }
-                repository.saveHomework(tasks)
+                repository.moveHomeworkToTrash(id)
+                tasks = repository.loadHomework()
+                trashTasks = repository.loadTrash()
                 showTaskEditor = false
             }
         )
@@ -532,13 +548,18 @@ private fun AssistantFeatureCard(onClick: () -> Unit) {
 @Composable
 private fun HomeworkScreen(
     tasks: List<HomeworkItem>,
+    trash: List<HomeworkItem>,
     onOpenTask: (HomeworkItem) -> Unit,
+    onRestoreTask: (String) -> Unit,
+    onPurgeTask: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var filter by remember { mutableStateOf("Активные") }
+    var purgeCandidate by remember { mutableStateOf<HomeworkItem?>(null) }
     val visible = when (filter) {
         "Готово" -> tasks.filter { it.done }
         "Все" -> tasks
+        "Корзина" -> trash
         else -> tasks.filterNot { it.done }
     }
     ScreenColumn(modifier) {
@@ -550,14 +571,26 @@ private fun HomeworkScreen(
             Spacer(Modifier.weight(1f))
             Text("${visible.size}", color = Mint, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         }
-        Text("${tasks.count { !it.done }} осталось выполнить", color = Muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Активные", "Все", "Готово").forEach { option ->
-                FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option) })
+        Text("${tasks.count { !it.done }} осталось выполнить · ${trash.size} в корзине", color = Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf("Активные", "Все", "Готово", "Корзина").forEach { option ->
+                FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option, fontSize = 11.sp) })
             }
         }
         if (visible.isEmpty()) {
-            EmptyStateCard("Здесь пока пусто", "Добавь задание кнопкой «+»", "checklist")
+            EmptyStateCard(
+                if (filter == "Корзина") "Корзина пуста" else "Здесь пока пусто",
+                if (filter == "Корзина") "Удалённые задания можно будет восстановить здесь." else "Добавь задание кнопкой «+»",
+                if (filter == "Корзина") "delete" else "checklist"
+            )
+        } else if (filter == "Корзина") {
+            visible.forEach { task ->
+                TrashHomeworkCard(
+                    task = task,
+                    onRestore = { onRestoreTask(task.id) },
+                    onPurge = { purgeCandidate = task }
+                )
+            }
         } else {
             visible.groupBy { it.due }.forEach { (due, items) ->
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -568,6 +601,46 @@ private fun HomeworkScreen(
                     }
                     items.forEach { task -> HomeworkListCard(task, onClick = { onOpenTask(task) }) }
                 }
+            }
+        }
+    }
+
+    purgeCandidate?.let { task ->
+        AlertDialog(
+            onDismissRequest = { purgeCandidate = null },
+            containerColor = Panel,
+            title = { Text("Удалить навсегда?") },
+            text = { Text("«${task.subject}» будет удалено без возможности восстановления.", color = Muted) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onPurgeTask(task.id)
+                    purgeCandidate = null
+                }) { Text("Удалить навсегда", color = Color(0xFFFF9A9A)) }
+            },
+            dismissButton = { TextButton(onClick = { purgeCandidate = null }) { Text("Отмена") } }
+        )
+    }
+}
+
+@Composable
+private fun TrashHomeworkCard(
+    task: HomeworkItem,
+    onRestore: () -> Unit,
+    onPurge: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, Muted.copy(alpha = 0.12f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(task.subject, fontWeight = FontWeight.Bold)
+            Text(task.details.ifBlank { "Без описания" }, color = Muted, fontSize = 12.sp)
+            Text("Удалено · ${dueLabel(task.due)}", color = Muted, fontSize = 10.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(onClick = onRestore) { Text("Восстановить") }
+                TextButton(onClick = onPurge) { Text("Удалить навсегда", color = Color(0xFFFF9A9A)) }
             }
         }
     }
@@ -817,7 +890,7 @@ private fun TaskEditorDialog(
         },
         dismissButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (task != null) TextButton(onClick = { onDelete(task.id) }) { Text("Удалить", color = Color(0xFFFF9A9A)) }
+                if (task != null) TextButton(onClick = { onDelete(task.id) }) { Text("В корзину", color = Color(0xFFFFC078)) }
                 TextButton(onClick = onDismiss) { Text("Отмена") }
             }
         }
