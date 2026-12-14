@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.santozze.dnevnik.data.Lesson
@@ -88,34 +89,21 @@ private enum class AppTab(val title: String, val symbol: String) {
     HOME("Стена", "◈"), HOMEWORK("ДЗ", "☷"), LESSONS("Уроки", "▦"), GRADES("Оценки", "▥")
 }
 
-private data class HomeworkItem(
-    val id: Int,
-    val subject: String,
-    val due: String,
-    val details: String,
-    val done: Boolean = false
-)
-
-private data class GradeItem(val date: String, val subject: String, val grade: String, val note: String)
-
-private object DemoData {
-    val homework = listOf(
-        HomeworkItem(1, "Математика", "сегодня", "Номера 214 и 216"),
-        HomeworkItem(2, "Обществознание", "сегодня", "Подготовить ответы"),
-        HomeworkItem(3, "Химия", "через 1 дн.", "Повторить параграф"),
-        HomeworkItem(4, "Информатика", "через 1 дн.", "Практическая работа"),
-        HomeworkItem(5, "Физика", "через 1 дн.", "Задачи по теме"),
-        HomeworkItem(6, "Математика", "через 2 дн.", "Домашняя работа"),
-        HomeworkItem(7, "ОБЗР", "через 2 дн.", "Прочитать материал"),
-        HomeworkItem(8, "Обществознание", "через 2 дн.", "Выучить определения"),
-        HomeworkItem(9, "Литература", "через 2 дн.", "Подготовить пересказ")
-    )
-    val grades = listOf(
-        GradeItem("Сегодня", "Обществознание", "5", "Ответ на уроке"),
-        GradeItem("Вчера", "Математика", "4", "Самостоятельная работа"),
-        GradeItem("Пятница", "Русский язык", "5", "Упражнение")
-    )
+private fun dueLabel(value: String): String {
+    val due = runCatching { LocalDate.parse(value) }.getOrNull() ?: return value
+    val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), due).toInt()
+    return when (days) {
+        -1 -> "вчера"
+        0 -> "сегодня"
+        1 -> "завтра"
+        else -> if (days < 0) "просрочено · ${due.format(DateTimeFormatter.ofPattern("d MMM", Locale("ru")))}"
+                else "через ${days} дн. · ${due.format(DateTimeFormatter.ofPattern("d MMM", Locale("ru")))}"
+    }
 }
+
+private fun gradeDateLabel(value: String): String =
+    runCatching { LocalDate.parse(value).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale("ru"))) }
+        .getOrDefault(value)
 
 @Composable
 private fun DnevnikTheme(content: @Composable () -> Unit) {
@@ -134,24 +122,34 @@ private fun DnevnikTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun DnevnikApp() {
+    val context = LocalContext.current
+    val repository = remember(context) { DiaryRepository(context) }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
-    var tasks by remember { mutableStateOf(DemoData.homework) }
+    var tasks by remember { mutableStateOf(repository.loadHomework()) }
+    var grades by remember { mutableStateOf(repository.loadGrades()) }
+    var gradeScale by remember { mutableStateOf(repository.loadGradeScale()) }
     var showSettings by remember { mutableStateOf(false) }
     var showSchool by remember { mutableStateOf(false) }
     var showTaskEditor by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<HomeworkItem?>(null) }
+    var showGradeEditor by remember { mutableStateOf(false) }
+    var editingGrade by remember { mutableStateOf<GradeRecord?>(null) }
     var showAssistant by remember { mutableStateOf(false) }
 
     fun openTask(task: HomeworkItem?) {
         editingTask = task
         showTaskEditor = true
     }
+    fun openGrade(grade: GradeRecord?) {
+        editingGrade = grade
+        showGradeEditor = true
+    }
 
     Scaffold(
         containerColor = Night,
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { openTask(null) },
+                onClick = { if (selectedTab == AppTab.GRADES) openGrade(null) else openTask(null) },
                 containerColor = Mint,
                 contentColor = Night
             ) { Text("+", fontSize = 28.sp, fontWeight = FontWeight.Bold) }
@@ -174,6 +172,7 @@ private fun DnevnikApp() {
         } else when (selectedTab) {
             AppTab.HOME -> HomeScreen(
                 tasks = tasks,
+                grades = grades,
                 onOpenTask = ::openTask,
                 onOpenSettings = { showSettings = true },
                 onOpenAssistant = { showAssistant = true },
@@ -185,7 +184,13 @@ private fun DnevnikApp() {
                 modifier = Modifier.padding(inset)
             )
             AppTab.LESSONS -> LessonsScreen(Modifier.padding(inset))
-            AppTab.GRADES -> GradesScreen(Modifier.padding(inset))
+            AppTab.GRADES -> GradesScreen(
+                grades = grades,
+                scale = gradeScale,
+                onScaleChange = { gradeScale = it; repository.saveGradeScale(it) },
+                onOpenGrade = ::openGrade,
+                modifier = Modifier.padding(inset)
+            )
         }
     }
 
@@ -214,11 +219,30 @@ private fun DnevnikApp() {
             onDismiss = { showTaskEditor = false },
             onSave = { updated ->
                 tasks = if (editingTask == null) tasks + updated else tasks.map { if (it.id == updated.id) updated else it }
+                repository.saveHomework(tasks)
                 showTaskEditor = false
             },
             onDelete = { id ->
                 tasks = tasks.filterNot { it.id == id }
+                repository.saveHomework(tasks)
                 showTaskEditor = false
+            }
+        )
+    }
+
+    if (showGradeEditor) {
+        GradeEditorDialog(
+            grade = editingGrade,
+            onDismiss = { showGradeEditor = false },
+            onSave = { updated ->
+                grades = if (editingGrade == null) grades + updated else grades.map { if (it.id == updated.id) updated else it }
+                repository.saveGrades(grades)
+                showGradeEditor = false
+            },
+            onDelete = { id ->
+                grades = grades.filterNot { it.id == id }
+                repository.saveGrades(grades)
+                showGradeEditor = false
             }
         )
     }
@@ -253,14 +277,16 @@ private fun ScreenColumn(
 @Composable
 private fun HomeScreen(
     tasks: List<HomeworkItem>,
+    grades: List<GradeRecord>,
     onOpenTask: (HomeworkItem) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAssistant: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val active = tasks.filterNot { it.done }
-    val overdue = active.count { it.due.contains("просроч") }
-    val tomorrow = active.count { it.due.contains("1 дн") || it.due.contains("завтра") }
+    val today = LocalDate.now()
+    val overdue = active.count { runCatching { LocalDate.parse(it.due).isBefore(today) }.getOrDefault(false) }
+    val tomorrow = active.count { runCatching { LocalDate.parse(it.due) == today.plusDays(1) }.getOrDefault(false) }
     val upcoming = LessonPlan.upcoming()
     ScreenColumn(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -299,8 +325,9 @@ private fun HomeScreen(
         DashboardStats(activeCount = active.size, tomorrowCount = tomorrow, overdueCount = overdue)
         NextDayCard(upcoming)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionTitle("ОЦЕНКИ · СВЕЖИЕ", "${DemoData.grades.size} ЗАПИСИ")
-            DemoData.grades.take(2).forEach { GradeCard(it) }
+            SectionTitle("ОЦЕНКИ · СВЕЖИЕ", "${grades.size} ЗАПИСЕЙ")
+            if (grades.isEmpty()) EmptyStateCard("Оценок пока нет", "Добавь первую оценку через кнопку «+» в разделе оценок.", "chart.bar")
+            grades.sortedByDescending { it.date }.take(2).forEach { GradeCard(it) }
         }
     }
 }
@@ -374,7 +401,7 @@ private fun HomeworkBlob(task: HomeworkItem, index: Int, onClick: () -> Unit) {
         )
         Spacer(Modifier.height(5.dp))
         Text(
-            if (task.done) "готово" else task.due,
+            if (task.done) "готово" else dueLabel(task.due),
             color = if (task.done) Muted else Night.copy(alpha = 0.78f),
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
@@ -416,18 +443,22 @@ private fun WeekProgress() {
 }
 
 @Composable
-private fun GradeCard(item: GradeItem) {
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+private fun GradeCard(item: GradeRecord, onClick: () -> Unit = {}) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(20.dp)
+    ) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(item.date.uppercase(Locale("ru")), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(gradeDateLabel(item.date).uppercase(Locale("ru")), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text(item.subject, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(item.note, color = Muted, fontSize = 12.sp)
+                Text(item.note.ifBlank { "Оценка" } + if (item.weight > 1) " · ×${item.weight}" else "", color = Muted, fontSize = 12.sp)
             }
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(16.dp))
                     .background(Mint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center
-            ) { Text(item.grade, color = Mint, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp) }
+            ) { Text(item.value, color = Mint, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp) }
         }
     }
 }
@@ -508,7 +539,7 @@ private fun HomeworkScreen(
             visible.groupBy { it.due }.forEach { (due, items) ->
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(due.uppercase(Locale("ru")), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text(dueLabel(due).uppercase(Locale("ru")), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                         Spacer(Modifier.weight(1f))
                         Text(items.size.toString(), color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
@@ -543,24 +574,76 @@ private fun LessonsScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun GradesScreen(modifier: Modifier = Modifier) {
+private fun GradesScreen(
+    grades: List<GradeRecord>,
+    scale: GradeScale,
+    onScaleChange: (GradeScale) -> Unit,
+    onOpenGrade: (GradeRecord) -> Unit,
+    modifier: Modifier = Modifier
+) {
     var grouping by remember { mutableStateOf("По предметам") }
-    val numeric = DemoData.grades.mapNotNull { it.grade.toDoubleOrNull() }
-    val average = if (numeric.isNotEmpty()) numeric.average() else 0.0
+    var target by remember { mutableStateOf("") }
+    val average = GradeMath.averagePercent(grades)
+    val required = GradeMath.requiredBestMarks(grades, target, scale)
+    val ordered = if (grouping == "По датам") grades.sortedByDescending { it.date } else grades.sortedWith(compareBy<GradeRecord> { it.subject.lowercase(Locale("ru")) }.thenByDescending { it.date })
     ScreenColumn(modifier) {
         Text("ОЦЕНКИ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("Успеваемость", fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryTile("Записей", DemoData.grades.size.toString(), Modifier.weight(1f))
-            SummaryTile("Средний балл", String.format(Locale("ru"), "%.2f", average), Modifier.weight(1f))
+            SummaryTile("Записей", grades.size.toString(), Modifier.weight(1f))
+            SummaryTile("Средний балл", scale.formatAverage(average), Modifier.weight(1f))
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("ПРОГНОЗ И ЦЕЛЬ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Прогноз итоговой", modifier = Modifier.weight(1f), color = Muted, fontSize = 12.sp)
+                    Text(scale.forecast(average), color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedTextField(value = target, onValueChange = { target = it }, label = { Text("Желаемый средний балл") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(
+                    when {
+                        grades.isEmpty() -> "Добавь оценки, чтобы рассчитать цель."
+                        target.isBlank() -> "Укажи цель в выбранной системе оценивания."
+                        required == null -> "Цель недостижима при текущих оценках или значение введено неверно."
+                        required == 0 -> "Текущий средний балл уже достигает цели."
+                        else -> "Понадобится ещё оценок на максимум: $required"
+                    }, color = Muted, fontSize = 12.sp
+                )
+            }
+        }
+        Text("СИСТЕМА ОЦЕНИВАНИЯ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            GradeScale.entries.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    row.forEach { option ->
+                        FilterChip(selected = scale == option, onClick = { onScaleChange(option) }, label = { Text(option.title, fontSize = 10.sp) }, modifier = Modifier.weight(1f))
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("По предметам", "По датам").forEach { option ->
                 FilterChip(selected = grouping == option, onClick = { grouping = option }, label = { Text(option) })
             }
         }
-        val ordered = if (grouping == "По датам") DemoData.grades.sortedBy { it.date } else DemoData.grades.sortedBy { it.subject }
-        ordered.forEach { GradeCard(it) }
+        if (ordered.isEmpty()) {
+            EmptyStateCard("Оценок пока нет", "Добавь первую оценку кнопкой «+». Записи будут сохраняться на устройстве.", "chart.bar")
+        } else if (grouping == "По предметам") {
+            ordered.groupBy { it.subject }.forEach { (subject, items) ->
+                val subjectAverage = GradeMath.averagePercent(items)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(subject, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(scale.formatAverage(subjectAverage), color = Mint, fontWeight = FontWeight.Bold)
+                    }
+                    items.forEach { GradeCard(it, onClick = { onOpenGrade(it) }) }
+                }
+            }
+        } else {
+            ordered.forEach { GradeCard(it, onClick = { onOpenGrade(it) }) }
+        }
     }
 }
 
@@ -679,11 +762,11 @@ private fun TaskEditorDialog(
     task: HomeworkItem?,
     onDismiss: () -> Unit,
     onSave: (HomeworkItem) -> Unit,
-    onDelete: (Int) -> Unit
+    onDelete: (String) -> Unit
 ) {
     var subject by remember(task?.id) { mutableStateOf(task?.subject ?: "Математика") }
     var details by remember(task?.id) { mutableStateOf(task?.details ?: "") }
-    var due by remember(task?.id) { mutableStateOf(task?.due ?: "сегодня") }
+    var due by remember(task?.id) { mutableStateOf(task?.due ?: LocalDate.now().toString()) }
     var done by remember(task?.id) { mutableStateOf(task?.done ?: false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -695,8 +778,9 @@ private fun TaskEditorDialog(
                 OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text("Что задали") }, minLines = 2)
                 Text("Срок", color = Muted, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("сегодня", "завтра", "через 2 дн.").forEach { value ->
-                        FilterChip(selected = due == value, onClick = { due = value }, label = { Text(value, fontSize = 10.sp) })
+                    listOf(LocalDate.now(), LocalDate.now().plusDays(1), LocalDate.now().plusDays(2)).forEach { date ->
+                        val value = date.toString()
+                        FilterChip(selected = due == value, onClick = { due = value }, label = { Text(dueLabel(value), fontSize = 10.sp) })
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -707,13 +791,85 @@ private fun TaskEditorDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                val id = task?.id ?: (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
-                onSave(HomeworkItem(id, subject.trim().ifEmpty { "Предмет" }, due, details.trim(), done))
+                onSave(HomeworkItem(
+                    id = task?.id ?: java.util.UUID.randomUUID().toString(),
+                    subject = subject.trim().ifEmpty { "Предмет" }, due = due, details = details.trim(), done = done
+                ))
             }, enabled = subject.isNotBlank()) { Text("Сохранить") }
         },
         dismissButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (task != null) TextButton(onClick = { onDelete(task.id) }) { Text("Удалить", color = Color(0xFFFF9A9A)) }
+                TextButton(onClick = onDismiss) { Text("Отмена") }
+            }
+        }
+    )
+}
+
+
+
+@Composable
+private fun GradeEditorDialog(
+    grade: GradeRecord?,
+    onDismiss: () -> Unit,
+    onSave: (GradeRecord) -> Unit,
+    onDelete: (String) -> Unit
+) {
+    var subject by remember(grade?.id) { mutableStateOf(grade?.subject ?: "") }
+    var value by remember(grade?.id) { mutableStateOf(grade?.value ?: "") }
+    var date by remember(grade?.id) { mutableStateOf(grade?.date ?: LocalDate.now().toString()) }
+    var note by remember(grade?.id) { mutableStateOf(grade?.note ?: "") }
+    var weight by remember(grade?.id) { mutableStateOf(grade?.weight ?: 1) }
+    var scale by remember(grade?.id) { mutableStateOf(GradeScale.fromId(grade?.scaleId ?: GradeScale.FIVE.id)) }
+    val quickValues = when (scale) {
+        GradeScale.FIVE -> listOf("2", "3", "4", "5")
+        GradeScale.TEN -> (1..10).map(Int::toString)
+        GradeScale.TWELVE -> (1..12).map(Int::toString)
+        GradeScale.HUNDRED -> listOf("50", "60", "70", "80", "90", "100")
+        GradeScale.TWENTY -> listOf("5", "10", "15", "18", "20")
+        GradeScale.SIX_INVERTED -> (1..6).map(Int::toString)
+        GradeScale.LETTERS -> listOf("A", "B", "C", "D", "E", "F")
+    }
+    val valid = subject.isNotBlank() && scale.parse(value) != null && runCatching { LocalDate.parse(date) }.isSuccess
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text(if (grade == null) "Новая оценка" else "Изменить оценку", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                OutlinedTextField(value = subject, onValueChange = { subject = it }, label = { Text("Предмет") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(GradeScale.FIVE, GradeScale.TEN, GradeScale.TWELVE, GradeScale.LETTERS).forEach { option ->
+                        FilterChip(selected = scale == option, onClick = { scale = option; value = "" }, label = { Text(option.title.take(3)) })
+                    }
+                }
+                OutlinedTextField(value = value, onValueChange = { value = it.trim().uppercase() }, label = { Text("Оценка") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    quickValues.take(6).forEach { option ->
+                        FilterChip(selected = value == option, onClick = { value = option }, label = { Text(option, fontSize = 10.sp) })
+                    }
+                }
+                OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Дата · ГГГГ-ММ-ДД") }, singleLine = true)
+                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("За что / комментарий") }, minLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Вес оценки", color = Muted, modifier = Modifier.weight(1f))
+                    (1..4).forEach { option -> FilterChip(selected = weight == option, onClick = { weight = option }, label = { Text("×$option") }) }
+                }
+                if (!valid && value.isNotBlank()) Text("Проверь оценку и дату.", color = Color(0xFFFF9A9A), fontSize = 11.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid, onClick = {
+                onSave(GradeRecord(
+                    id = grade?.id ?: java.util.UUID.randomUUID().toString(),
+                    date = date, subject = subject.trim(), value = value.trim().uppercase(),
+                    note = note.trim(), weight = weight, scaleId = scale.id
+                ))
+            }) { Text("Сохранить") }
+        },
+        dismissButton = {
+            Row {
+                if (grade != null) TextButton(onClick = { onDelete(grade.id) }) { Text("Удалить", color = Color(0xFFFF9A9A)) }
                 TextButton(onClick = onDismiss) { Text("Отмена") }
             }
         }
