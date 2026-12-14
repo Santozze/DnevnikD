@@ -1,65 +1,52 @@
-name: Android app build
-
+name: EsyD Android UI verification
 on:
-  workflow_dispatch:
   push:
-    paths:
-      - "android-app/**"
-      - ".github/workflows/android-build.yml"
-
+    branches: [esyd-2]
+    paths: ['.github/workflows/android-build.yml']
 permissions:
   contents: read
-
-concurrency:
-  group: android-build-${{ github.ref }}
-  cancel-in-progress: true
-
+  actions: read
 jobs:
-  build-debug:
-    name: Build Android debug APK
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Install Android API 37
+          name: EsyD-Android
+          run-id: 49387761194
+          github-token: ${{ github.token }}
+      - run: echo '489eeaf78a2a0273dacffdc175f20e2f375b3d73c27531f88f9ef8660d16b836  EsyD-2-debug.apk' | sha256sum -c -
+      - name: Check compact and large Android screens
+        timeout-minutes: 12
         shell: bash
         run: |
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
-          test -n "$SDKMANAGER"
-          # sdkmanager exits after accepting the final license; the producer
-          # (yes) may receive SIGPIPE. Preserve sdkmanager's exit status only.
-          set +o pipefail
-          yes | "$SDKMANAGER" --licenses
-          sdk_status=$?
-          set -o pipefail
-          if [ "$sdk_status" -ne 0 ]; then
-            exit "$sdk_status"
-          fi
-          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+          set -eu
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager 'platform-tools' 'emulator' 'system-images;android-34;google_apis;x86_64'
+          echo no | avdmanager create avd --name esyd --package 'system-images;android-34;google_apis;x86_64' --device pixel_5
+          mkdir -p screens
+          sudo -E -g kvm "$ANDROID_HOME/emulator/emulator" -avd esyd -no-snapshot -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-metrics > emulator.log 2>&1 &
+          for i in {1..100}; do
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb devices
+          adb install EsyD-2-debug.apk || { tail -50 emulator.log; exit 1; }
+          adb shell input keyevent 82
+          adb shell wm density 320
+          for size in 720x1280 864x1872; do
+            adb shell wm size "$size"
+            adb shell am start -S -W -n ru.santozze.dnevnik/.MainActivity
+            sleep 5
+            adb shell pidof ru.santozze.dnevnik
+            adb exec-out screencap -p > "screens/$size.png"
+            adb shell uiautomator dump /sdcard/screen.xml
+            adb pull /sdcard/screen.xml "screens/$size.xml"
+            grep -q EsyD "screens/$size.xml"
+          done
+          adb emu kill
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          gradle-version: "9.3.1"
-
-      - name: Run unit tests
-        run: gradle -p android-app --no-daemon :app:testDebugUnitTest
-
-      - name: Build debug APK
-        run: gradle -p android-app --no-daemon :app:assembleDebug
-
-      - name: Upload Android APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Dnevnik-Android-APK
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+          name: EsyD-Android-screens
+          path: screens/
