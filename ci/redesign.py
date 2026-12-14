@@ -1446,29 +1446,31 @@ for config_id in ("11110000000000000000000E", "11110000000000000000000F"):
     )
     project_text = project_text[:start] + block + project_text[end:]
 
-objects_end = "\n\t};\n\trootObject ="
+import re
 if "111100000000000000000065 = {" not in project_text:
-    if objects_end not in project_text:
-        raise SystemExit("Xcode project objects terminator not found")
-    new_widget_embed_objects = (
-        "\n\t\t111100000000000000000064 = {\n"
-        "\t\t\tisa = PBXBuildFile;\n"
-        "\t\t\tfileRef = 11110000000000000000003E;\n"
-        "\t\t\tsettings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); };\n"
-        "\t\t};\n"
-        "\t\t111100000000000000000065 = {\n"
-        "\t\t\tisa = PBXCopyFilesBuildPhase;\n"
-        "\t\t\tbuildActionMask = 2147483647;\n"
-        "\t\t\tdstPath = \"\";\n"
-        "\t\t\tdstSubfolderSpec = 13;\n"
-        "\t\t\tfiles = (\n"
-        "\t\t\t\t111100000000000000000064,\n"
-        "\t\t\t);\n"
-        "\t\t\tname = \"Embed App Extensions\";\n"
-        "\t\t\trunOnlyForDeploymentPostprocessing = 0;\n"
-        "\t\t};\n"
-    )
-    project_text = project_text.replace(objects_end, new_widget_embed_objects + objects_end, 1)
+    # Insert the two PBX objects immediately before the closing objects dictionary.
+    terminator = re.search(r"\\n[ \\t]*};[ \\t]*\\n[ \\t]*rootObject[ \\t]*=", project_text)
+    if terminator is None:
+        raise SystemExit("Xcode PBX objects dictionary terminator not found")
+    new_widget_embed_objects = """
+		111100000000000000000064 = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000003E;
+			settings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); };
+		};
+		111100000000000000000065 = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				111100000000000000000064,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+"""
+    project_text = project_text[:terminator.start()] + new_widget_embed_objects + project_text[terminator.start():]
 project_file.write_text(project_text, encoding="utf-8")
 
 # Share the App Group with the host app as well as the widget extension.
