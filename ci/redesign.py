@@ -1387,7 +1387,7 @@ print("iOS manual grade history and restore support added.")
 
 
 # 12. Embed the existing WidgetKit extension in the main iOS application.
-project_file = ROOT / "Dnevnik.xcodeproj" / "project.pbxproj"
+project_file = Path("Dnevnik.xcodeproj") / "project.pbxproj"
 project_text = project_file.read_text(encoding="utf-8")
 old_app_target = """\t\t111100000000000000000002 = {
 \t\t\tisa = PBXNativeTarget;
