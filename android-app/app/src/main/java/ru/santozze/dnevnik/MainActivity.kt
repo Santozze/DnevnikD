@@ -129,7 +129,7 @@ private fun EsyDIntro() {
     }
     if (!finished) Box(Modifier.fillMaxSize().graphicsLayer {
         alpha = ((1f - progress.value) * 5).coerceIn(0f, 1f)
-    }.background(Night).clickable { finished = true }, contentAlignment = Alignment.Center) {
+    }.background(Color.Black).clickable { finished = true }, contentAlignment = Alignment.Center) {
         Text("EsyD", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.graphicsLayer {
                 translationX = 40.dp.toPx()

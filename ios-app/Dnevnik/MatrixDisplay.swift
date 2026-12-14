@@ -87,7 +87,7 @@ struct DiaryLaunch: View {
     @State private var reveal = false
     var body: some View {
         ZStack {
-            Color(red: 0.0745, green: 0.0667, blue: 0.1373).ignoresSafeArea()
+            Color.black.ignoresSafeArea()
             Image("LaunchMark").resizable().frame(width: 96, height: 96)
                 .clipShape(RoundedRectangle(cornerRadius: 22))
                 .rotationEffect(.degrees(reveal ? 0 : -8))
