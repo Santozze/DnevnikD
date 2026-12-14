@@ -19,7 +19,7 @@ replace_once("DiaryHome.swift",
 """        case .assistant: return "assistant"
 """,
 """        case .assistant: return "assistant"
-        case .assistantPrompt(let prompt): return "assistant-prompt-\\\\(prompt.hashValue)"
+        case .assistantPrompt(let prompt): return "assistant-prompt-\\(prompt.hashValue)"
 """)
 replace_once("DiaryHome.swift",
 """    private func statusMenu(_ moment: LessonMoment) -> some View {
@@ -94,19 +94,14 @@ replace_once("DiaryHome.swift",
 wall = ROOT / "DiaryWall.swift"
 text = wall.read_text(encoding="utf-8")
 text = text.replace("    @State private var formed = false\n", "", 1)
-old_clock = """                MatrixDisplay(text: SchoolCalendar.time(moment.minute), formation: reduceMotion || formed ? 1 : 0)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel("Время \\\\(SchoolCalendar.time(moment.minute))")
-                Button { showDay(moment.today) } label: {
-                    HStack(spacing: 10) {
-                        Text("СЕЙЧАС").font(.caption2.weight(.medium)).tracking(1.3)
-                            .padding(.horizontal, 10).padding(.vertical, 4)
-                            .foregroundStyle(theme.accent).background(theme.accentContainer, in: Capsule())
-                        Text(moment.detail).font(.subheadline)
-                    }
-                    .frame(minHeight: 34)
-                }
-"""
+start = text.find("                MatrixDisplay(text: SchoolCalendar.time(moment.minute)")
+if start < 0:
+    raise SystemExit("Clock view not found in DiaryWall.swift")
+end_marker = "                .buttonStyle(.plain)"
+end = text.find(end_marker, start)
+if end < 0:
+    raise SystemExit("Clock/status button ending not found in DiaryWall.swift")
+end += len(end_marker)
 new_status = """                Button { showDay(moment.today) } label: {
                     HStack(spacing: 10) {
                         Circle().fill(theme.accent).frame(width: 8, height: 8)
@@ -120,13 +115,11 @@ new_status = """                Button { showDay(moment.today) } label: {
                     }
                     .frame(minHeight: 42)
                 }
-"""
-if old_clock not in text:
-    raise SystemExit("Clock block not found in DiaryWall.swift")
-text = text.replace(old_clock, new_status, 1)
+                .buttonStyle(.plain)"""
+text = text[:start] + new_status + text[end:]
 text = text.replace(
-    'PanelCaption(title: "Капли · Домашка", detail: "\\\\(wallTasks.count) " + diaryPlural(wallTasks.count, "капля", "капли", "капель"))',
-    'PanelCaption(title: "Домашние задания", detail: "\\\\(wallTasks.count) " + diaryPlural(wallTasks.count, "задание", "задания", "заданий"))',
+    'PanelCaption(title: "Капли · Домашка", detail: "\\(wallTasks.count) " + diaryPlural(wallTasks.count, "капля", "капли", "капель"))',
+    'PanelCaption(title: "Домашние задания", detail: "\\(wallTasks.count) " + diaryPlural(wallTasks.count, "задание", "задания", "заданий"))',
     1
 )
 text = text.replace(
@@ -151,15 +144,15 @@ text = matrix.read_text(encoding="utf-8")
 marker = "struct HomeworkDrops: View {"
 if marker not in text:
     raise SystemExit("HomeworkDrops declaration not found")
-new_tail = r'''struct HomeworkDrops: View {
+new_tail = '''struct HomeworkDrops: View {
     let items: [Homework]
     let subjects: [Subject]
     let today: Int
     var open: (Homework, CGPoint?) -> Void
     var showAll: () -> Void
 
-    @Environment(\.diaryQuietMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\\.diaryQuietMotion) private var reduceMotion
+    @Environment(\\.scenePhase) private var scenePhase
     @EnvironmentObject private var theme: DiaryAppearance
     @State private var startedAt = Date.now
     @State private var poppedIDs: Set<Int> = []
@@ -175,7 +168,7 @@ new_tail = r'''struct HomeworkDrops: View {
                     let time = animate ? frame.date.timeIntervalSince(startedAt) * theme.settings.speed : 0
                     ZStack {
                         OrganicFieldBackdrop(theme: theme)
-                        ForEach(Array(visible.enumerated()), id: \.element.id) { entry in
+                        ForEach(Array(visible.enumerated()), id: \\.element.id) { entry in
                             taskShape(entry.element, index: entry.offset, proxy: proxy, time: time, animate: animate)
                         }
                     }
@@ -332,17 +325,17 @@ replace_once("Editors.swift",
 """)
 replace_once("Editors.swift",
 """            if let materials = original?.materials, !materials.isEmpty {
-                ForEach(Array(materials.enumerated()), id: \\\\.offset) { _, material in Link(material.title, destination: material.url) }
+                ForEach(Array(materials.enumerated()), id: \\.offset) { _, material in Link(material.title, destination: material.url) }
             }
 """,
 """            if let materials = original?.materials, !materials.isEmpty {
-                ForEach(Array(materials.enumerated()), id: \\\\.offset) { _, material in Link(material.title, destination: material.url) }
+                ForEach(Array(materials.enumerated()), id: \\.offset) { _, material in Link(material.title, destination: material.url) }
             }
             if original != nil {
                 Button {
                     let subjectName = store.diary.subject(subject)?.name ?? "предмет"
                     let taskText = text.clean.isEmpty ? "описание пока не заполнено" : text.clean
-                    let prompt = "Помоги разобраться с домашним заданием по предмету \\\\(subjectName). Срок: \\\\(SchoolCalendar.title(SchoolCalendar.day(date))). Задание: \\\\(taskText)"
+                    let prompt = "Помоги разобраться с домашним заданием по предмету \\(subjectName). Срок: \\(SchoolCalendar.title(SchoolCalendar.day(date))). Задание: \\(taskText)"
                     askAssistant(prompt)
                 } label: {
                     Label("Обсудить с ассистентом", systemImage: "sparkles")
@@ -394,7 +387,7 @@ replace_once("Appearance.swift",
 """Toggle("Парение капель", isOn: theme.binding(\\.floating))""",
 """Toggle("Плавное движение форм", isOn: theme.binding(\\.floating))""")
 
-# 7. The previous CI run failed because the storyboard had no toolsVersion attribute.
+# 7. Fix the storyboard metadata which caused Xcode's IBDocumentUnarchiving error.
 storyboard = ROOT / "LaunchScreen.storyboard"
 text = storyboard.read_text(encoding="utf-8")
 if 'toolsVersion="23000"' not in text:
