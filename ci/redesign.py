@@ -1033,4 +1033,135 @@ editors_file.write_text(editors, encoding="utf-8")
 
 print("Native iOS redesign applied: school profile, grade summary, dashboard, status, assistant and homework editor.")
 
+
+
+# 10. Redesign the main homework list as native iOS task cards.
+home_file = ROOT / "DiaryHome.swift"
+home_source = home_file.read_text(encoding="utf-8")
+home_start = home_source.index("    private var homework: some View {")
+home_end = home_source.index("    private func homeworkDate(", home_start)
+new_homework = r'''    private var homework: some View {
+        let records = store.diary.homework.filter { homeworkFilter.includes($0) }
+        let today = SchoolCalendar.day()
+        let activeCount = store.diary.homework.filter { !$0.done }.count
+        let overdueCount = store.diary.homework.filter { !$0.done && $0.due < today }.count
+        let grouped = Dictionary(grouping: records) { task in
+            !task.done && task.due < today ? Int.min : task.due
+        }
+        let days = grouped.keys.sorted { homeworkFilter == .done ? $0 > $1 : $0 < $1 }
+        return LazyVStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("ТЕКУЩИЕ ЗАДАНИЯ").font(.caption2.weight(.bold)).tracking(1.2)
+                        .foregroundStyle(DiaryPalette.secondary)
+                    Text("\(activeCount) активных").font(.title3.bold())
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text("ПРОСРОЧЕНО").font(.caption2.weight(.bold)).tracking(1.0)
+                        .foregroundStyle(DiaryPalette.secondary)
+                    Text(String(overdueCount))
+                        .font(.system(size: 23, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(overdueCount > 0 ? DiaryPalette.warning : DiaryPalette.signal)
+                }
+            }
+            .diaryCard(radius: 22, fill: theme.accentContainer)
+
+            DiarySegments(selection: $homeworkFilter,
+                          values: HomeworkFilter.allCases.map { ($0, $0.rawValue) },
+                          label: "Фильтр домашних заданий")
+
+            if records.isEmpty {
+                EmptyRow(text: "Заданий нет", icon: "checkmark.circle")
+            }
+            ForEach(days, id: \.self) { day in
+                let tasks = (grouped[day] ?? []).sorted { (-$0.priority, $0.id) < (-$1.priority, $1.id) }
+                PanelCaption(title: homeworkDate(day, today: today), detail: String(tasks.count))
+                    .padding(.top, 8).padding(.bottom, 1)
+                ForEach(tasks) { homeworkRow($0) }
+            }
+        }
+    }
+
+'''
+home_source = home_source[:home_start] + new_homework + home_source[home_end:]
+const_row = '    private func homeworkRow(_ item: Homework) -> some View {'
+const_end = '    private var lessons: some View {'
+const_start_idx = home_source.index(const_row)
+const_end_idx = home_source.index(const_end, const_start_idx)
+const_newrow = r'''    private func homeworkRow(_ item: Homework) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                DiaryMotion.change(reduceMotion) { store.setDone(item) }
+            } label: {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .strokeBorder(item.done ? theme.accent : DiaryPalette.outline, lineWidth: 1.2)
+                    if item.done {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous).fill(theme.accent)
+                        Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.black)
+                    } else {
+                        Circle().fill(theme.accent.opacity(0.7)).frame(width: 7, height: 7)
+                    }
+                }
+                .frame(width: 42, height: 42)
+                .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            }
+            .buttonStyle(DiaryPress(radius: 13))
+            .accessibilityLabel(item.done ? "Вернуть в активные" : "Отметить сделанным")
+
+            Button { editHomework(item, nil) } label: {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(alignment: .center, spacing: 7) {
+                        Text(store.diary.subject(item.subjectId)?.name ?? "Без предмета")
+                            .font(.subheadline.weight(.bold))
+                            .lineLimit(1)
+                        Spacer(minLength: 3)
+                        if item.priority == 2 {
+                            Label("Срочно", systemImage: "exclamationmark")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(DiaryPalette.warning)
+                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(DiaryPalette.warning.opacity(0.12), in: Capsule())
+                        } else if item.priority == 1 {
+                            Text("Обычно")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(DiaryPalette.secondary)
+                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(theme.raised, in: Capsule())
+                        }
+                    }
+                    Text(item.text.or("Материалы"))
+                        .font(.subheadline)
+                        .foregroundStyle(DiaryPalette.secondary)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 6) {
+                        Image(systemName: "calendar")
+                        Text(diaryDue(item.due - SchoolCalendar.day()).capitalized)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(item.done ? DiaryPalette.secondary : theme.accent)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(13)
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+        .overlay { GlassRim(radius: 21) }
+        .opacity(item.done ? 0.66 : 1)
+        .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
+    }
+
+'''
+home_source = home_source[:const_start_idx] + const_newrow + home_source[const_end_idx:]
+home_file.write_text(home_source, encoding="utf-8")
+
+print("iOS homework list redesigned.")
+
 print("Dnevnik UI redesign, storyboard fix, and IPA packaging fix applied.")
