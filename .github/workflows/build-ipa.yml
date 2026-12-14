@@ -2,7 +2,7 @@ name: EsyD mobile
 on:
   push:
     branches: [esyd-2]
-    paths: ['.github/workflows/build-ipa.yml', 'EsyD.patch', 'ios-app/**', 'android-app/**']
+    paths: ['.github/workflows/build-ipa.yml', 'EsyD-mono.patch', 'ios-app/**', 'android-app/**']
 permissions:
   contents: read
 jobs:
@@ -16,13 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - id: prepare
         run: |
-          if test -f EsyD.patch; then
-            echo '956ca19bd186f12412803d19e26aa9f828fdb1322e3c1b387f39ef664aa48b36  EsyD.patch' | sha256sum -c -
-            git apply --index EsyD.patch
-            git rm EsyD.patch
+          if test -f EsyD-mono.patch; then
+            echo '15c7e0aadce6e441a5fe7c0e7cc5ce9954e1c68314f2290cd3f592d70f0ae659  EsyD-mono.patch' | sha256sum -c -
+            git apply --index EsyD-mono.patch
+            git rm EsyD-mono.patch
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'EsyD: redesign Today, schedule, tasks, marks, widgets, launch and icons'
+            git commit -m 'EsyD: use a monochrome launcher icon and black launch screen'
             git push origin HEAD:esyd-2
           fi
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
