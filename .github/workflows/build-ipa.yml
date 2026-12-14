@@ -9,7 +9,7 @@ on:
       - ".github/workflows/build-ipa.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -29,6 +29,22 @@ jobs:
 
       - name: Apply redesigned interface and storyboard fix
         run: python3 ci/redesign.py
+
+      - name: Publish complete iOS source tree
+        run: |
+          mkdir -p ios-app
+          rsync -a --delete Dnevnik/ ios-app/Dnevnik/
+          rsync -a --delete NextLesson/ ios-app/NextLesson/
+          rsync -a --delete Dnevnik.xcodeproj/ ios-app/Dnevnik.xcodeproj/
+          rsync -a --delete scripts/ ios-app/scripts/
+          cp Info.plist Dnevnik.entitlements LaunchScreen.storyboard ios-app/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ios-app
+          if ! git diff --cached --quiet; then
+            git commit -m "build: publish complete generated iOS source"
+            git push
+          fi
 
       - name: Verify Xcode project
         run: |
