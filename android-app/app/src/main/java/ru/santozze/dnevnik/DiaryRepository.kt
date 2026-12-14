@@ -28,6 +28,61 @@ data class GradeRecord(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+enum class GradeChangeType { CREATED, UPDATED, DELETED, RESTORED }
+
+data class GradeChange(
+    val id: String = UUID.randomUUID().toString(),
+    val gradeId: String,
+    val type: GradeChangeType,
+    val changedAt: Long = System.currentTimeMillis(),
+    val before: GradeRecord? = null,
+    val after: GradeRecord? = null
+)
+
+/** Pure change detector; updatedAt alone does not count as a grade edit. */
+object GradeHistory {
+    fun diff(
+        previous: List<GradeRecord>,
+        current: List<GradeRecord>,
+        changedAt: Long = System.currentTimeMillis()
+    ): List<GradeChange> {
+        val oldById = previous.distinctBy { it.id }.associateBy { it.id }
+        val newById = current.distinctBy { it.id }.associateBy { it.id }
+        val changes = mutableListOf<GradeChange>()
+
+        previous.distinctBy { it.id }.forEach { old ->
+            val next = newById[old.id]
+            when {
+                next == null -> changes += GradeChange(
+                    gradeId = old.id, type = GradeChangeType.DELETED,
+                    changedAt = changedAt, before = old
+                )
+                !sameGradeContent(old, next) -> changes += GradeChange(
+                    gradeId = old.id, type = GradeChangeType.UPDATED,
+                    changedAt = changedAt, before = old, after = next
+                )
+            }
+        }
+        current.distinctBy { it.id }.forEach { item ->
+            if (item.id !in oldById) {
+                changes += GradeChange(
+                    gradeId = item.id, type = GradeChangeType.CREATED,
+                    changedAt = changedAt, after = item
+                )
+            }
+        }
+        return changes
+    }
+
+    private fun sameGradeContent(a: GradeRecord, b: GradeRecord): Boolean =
+        a.date == b.date &&
+            a.subject == b.subject &&
+            a.value == b.value &&
+            a.note == b.note &&
+            a.weight == b.weight &&
+            a.scaleId == b.scaleId
+}
+
 enum class GradeScale(
     val id: String,
     val title: String,
@@ -165,34 +220,110 @@ class DiaryRepository(context: Context) {
         preferences.edit().putString("homework", array.toString()).apply()
     }
 
-    fun loadGrades(): List<GradeRecord> = readArray("grades").mapNotNull { row ->
-        runCatching {
-            GradeRecord(
-                id = row.getString("id"),
-                date = row.getString("date"),
-                subject = row.getString("subject"),
-                value = row.getString("value"),
-                note = row.optString("note"),
-                weight = row.optInt("weight", 1).coerceIn(1, 4),
-                scaleId = GradeScale.fromId(row.optString("scaleId")).id,
-                updatedAt = row.optLong("updatedAt", 0L)
-            ).takeIf {
-                it.subject.isNotBlank() && it.value.isNotBlank() &&
-                    runCatching { LocalDate.parse(it.date) }.isSuccess
-            }
-        }.getOrNull()
-    }.distinctBy { it.id }
+    fun loadGrades(): List<GradeRecord> = readArray("grades")
+        .mapNotNull(::decodeGrade)
+        .distinctBy { it.id }
 
     fun saveGrades(items: List<GradeRecord>) {
-        val array = JSONArray()
-        items.distinctBy { it.id }.forEach { item ->
-            array.put(JSONObject().put("id", item.id).put("date", item.date)
-                .put("subject", item.subject).put("value", item.value)
-                .put("note", item.note).put("weight", item.weight.coerceIn(1, 4))
-                .put("scaleId", GradeScale.fromId(item.scaleId).id)
-                .put("updatedAt", item.updatedAt))
+        val previous = loadGrades()
+        val normalized = items.distinctBy { it.id }.map { it.copy(weight = it.weight.coerceIn(1, 4)) }
+        val existingHistory = loadGradeHistory()
+        val detected = GradeHistory.diff(previous, normalized)
+        val changes = detected.map { change ->
+            if (
+                change.type == GradeChangeType.CREATED &&
+                existingHistory.lastOrNull { it.gradeId == change.gradeId }?.type == GradeChangeType.DELETED
+            ) change.copy(type = GradeChangeType.RESTORED) else change
         }
-        preferences.edit().putString("grades", array.toString()).apply()
+        val history = (existingHistory + changes).takeLast(MAX_GRADE_HISTORY)
+
+        val gradeArray = JSONArray()
+        normalized.forEach { gradeArray.put(encodeGrade(it)) }
+        val historyArray = JSONArray()
+        history.forEach { historyArray.put(encodeGradeChange(it)) }
+
+        // Both records and their audit trail are committed together.
+        preferences.edit()
+            .putString("grades", gradeArray.toString())
+            .putString("gradeHistory", historyArray.toString())
+            .apply()
+    }
+
+    fun loadGradeHistory(): List<GradeChange> = readArray("gradeHistory")
+        .mapNotNull(::decodeGradeChange)
+        .sortedBy { it.changedAt }
+
+    /** Restore a deleted grade from its exact pre-deletion snapshot. */
+    fun restoreDeletedGrade(changeId: String): Boolean {
+        val deletion = loadGradeHistory().firstOrNull {
+            it.id == changeId && it.type == GradeChangeType.DELETED && it.before != null
+        } ?: return false
+        if (loadGrades().any { it.id == deletion.gradeId }) return false
+        val restored = deletion.before!!.copy(updatedAt = System.currentTimeMillis())
+        saveGrades(loadGrades() + restored)
+        return loadGrades().any { it.id == restored.id }
+    }
+
+    private fun encodeGrade(grade: GradeRecord): JSONObject =
+        JSONObject()
+            .put("id", grade.id)
+            .put("date", grade.date)
+            .put("subject", grade.subject)
+            .put("value", grade.value)
+            .put("note", grade.note)
+            .put("weight", grade.weight.coerceIn(1, 4))
+            .put("scaleId", GradeScale.fromId(grade.scaleId).id)
+            .put("updatedAt", grade.updatedAt)
+
+    private fun decodeGrade(row: JSONObject): GradeRecord? = runCatching {
+        GradeRecord(
+            id = row.getString("id"),
+            date = row.getString("date"),
+            subject = row.getString("subject"),
+            value = row.getString("value"),
+            note = row.optString("note"),
+            weight = row.optInt("weight", 1).coerceIn(1, 4),
+            scaleId = GradeScale.fromId(row.optString("scaleId")).id,
+            updatedAt = row.optLong("updatedAt", 0L)
+        ).takeIf {
+            it.id.isNotBlank() && it.subject.isNotBlank() &&
+                GradeScale.fromId(it.scaleId).parse(it.value) != null &&
+                runCatching { LocalDate.parse(it.date) }.isSuccess
+        }
+    }.getOrNull()
+
+    private fun encodeGradeChange(change: GradeChange): JSONObject =
+        JSONObject()
+            .put("id", change.id)
+            .put("gradeId", change.gradeId)
+            .put("type", change.type.name)
+            .put("changedAt", change.changedAt)
+            .put("before", change.before?.let(::encodeGrade) ?: JSONObject.NULL)
+            .put("after", change.after?.let(::encodeGrade) ?: JSONObject.NULL)
+
+    private fun decodeGradeChange(row: JSONObject): GradeChange? = runCatching {
+        val type = GradeChangeType.valueOf(row.getString("type"))
+        val before = row.optJSONObject("before")?.let(::decodeGrade)
+        val after = row.optJSONObject("after")?.let(::decodeGrade)
+        GradeChange(
+            id = row.getString("id"),
+            gradeId = row.getString("gradeId"),
+            type = type,
+            changedAt = row.optLong("changedAt", 0L),
+            before = before,
+            after = after
+        ).takeIf {
+            it.id.isNotBlank() && it.gradeId.isNotBlank() &&
+                when (it.type) {
+                    GradeChangeType.CREATED, GradeChangeType.RESTORED -> it.after != null
+                    GradeChangeType.UPDATED -> it.before != null && it.after != null
+                    GradeChangeType.DELETED -> it.before != null
+                }
+        }
+    }.getOrNull()
+
+    private companion object {
+        const val MAX_GRADE_HISTORY = 500
     }
 
     fun loadGradeScale(): GradeScale = GradeScale.fromId(preferences.getString("gradeScale", GradeScale.FIVE.id) ?: GradeScale.FIVE.id)
