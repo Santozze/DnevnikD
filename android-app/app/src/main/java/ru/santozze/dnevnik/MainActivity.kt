@@ -8,6 +8,10 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -72,6 +76,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.santozze.dnevnik.data.Lesson
 import ru.santozze.dnevnik.data.LessonPlan
+import ru.santozze.dnevnik.data.ScheduleRepository
+import ru.santozze.dnevnik.data.ScheduleRules
+import ru.santozze.dnevnik.widget.NextLessonsWidget
 import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneId
@@ -136,6 +143,17 @@ private fun openHomeworkAttachment(context: android.content.Context, raw: String
         .onFailure { Toast.makeText(context, "Не удалось открыть файл: ${it.localizedMessage}", Toast.LENGTH_LONG).show() }
 }
 
+private fun refreshScheduleWidget(context: android.content.Context) {
+    CoroutineScope(Dispatchers.IO).launch {
+        runCatching {
+            val manager = GlanceAppWidgetManager(context)
+            manager.getGlanceIds(NextLessonsWidget::class.java).forEach { id ->
+                NextLessonsWidget().update(context, id)
+            }
+        }
+    }
+}
+
 @Composable
 private fun DnevnikTheme(content: @Composable () -> Unit) {
     MaterialTheme(
@@ -155,6 +173,11 @@ private fun DnevnikTheme(content: @Composable () -> Unit) {
 private fun DnevnikApp() {
     val context = LocalContext.current
     val repository = remember(context) { DiaryRepository(context) }
+    val scheduleRepository = remember(context) { ScheduleRepository(context) }
+    var lessons by remember { mutableStateOf(scheduleRepository.load()) }
+    var editingLesson by remember { mutableStateOf<Lesson?>(null) }
+    var editingWeekday by remember { mutableStateOf(LocalDate.now().dayOfWeek.value) }
+    var showLessonEditor by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var tasks by remember { mutableStateOf(repository.loadHomework()) }
     var trashTasks by remember { mutableStateOf(repository.loadTrash()) }
@@ -178,12 +201,47 @@ private fun DnevnikApp() {
         editingGrade = grade
         showGradeEditor = true
     }
+    fun openLesson(lesson: Lesson?, weekday: Int) {
+        editingLesson = lesson
+        editingWeekday = weekday
+        showLessonEditor = true
+    }
+    fun saveLesson(updated: Lesson) {
+        val next = lessons.filterNot {
+            it.id == updated.id || (it.weekday == updated.weekday && it.number == updated.number)
+        } + updated
+        lessons = ScheduleRules.normalize(next)
+        scheduleRepository.save(lessons)
+        showLessonEditor = false
+        refreshScheduleWidget(context)
+    }
+    fun deleteLesson(id: String) {
+        lessons = lessons.filterNot { it.id == id }
+        scheduleRepository.save(lessons)
+        showLessonEditor = false
+        refreshScheduleWidget(context)
+    }
+    fun copyPreviousDay(targetDay: Int) {
+        if (targetDay !in 2..7) return
+        val source = ScheduleRules.forWeekday(lessons, targetDay - 1)
+        if (source.isEmpty()) return
+        val copies = source.map { it.copy(weekday = targetDay, id = java.util.UUID.randomUUID().toString()) }
+        lessons = ScheduleRules.normalize(lessons.filterNot { it.weekday == targetDay } + copies)
+        scheduleRepository.save(lessons)
+        refreshScheduleWidget(context)
+    }
 
     Scaffold(
         containerColor = Night,
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { if (selectedTab == AppTab.GRADES) openGrade(null) else openTask(null) },
+                onClick = {
+                    when (selectedTab) {
+                        AppTab.GRADES -> openGrade(null)
+                        AppTab.LESSONS -> openLesson(null, LocalDate.now().dayOfWeek.value)
+                        else -> openTask(null)
+                    }
+                },
                 containerColor = Mint,
                 contentColor = Night
             ) { Text("+", fontSize = 28.sp, fontWeight = FontWeight.Bold) }
@@ -207,6 +265,7 @@ private fun DnevnikApp() {
             AppTab.HOME -> HomeScreen(
                 tasks = tasks,
                 grades = grades,
+                lessons = lessons,
                 onOpenTask = ::openTask,
                 onOpenSettings = { showSettings = true },
                 onOpenAssistant = { showAssistant = true },
@@ -229,7 +288,12 @@ private fun DnevnikApp() {
                 },
                 modifier = Modifier.padding(inset)
             )
-            AppTab.LESSONS -> LessonsScreen(Modifier.padding(inset))
+            AppTab.LESSONS -> LessonsScreen(
+                lessons = lessons,
+                onEditLesson = ::openLesson,
+                onCopyPreviousDay = ::copyPreviousDay,
+                modifier = Modifier.padding(inset)
+            )
             AppTab.GRADES -> GradesScreen(
                 grades = grades,
                 scale = gradeScale,
@@ -253,7 +317,7 @@ private fun DnevnikApp() {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Моя школа", fontWeight = FontWeight.SemiBold)
                     Text("Подключение и синхронизация с электронным дневником ещё не реализованы в Android-версии.", color = Muted)
-                    Text("Расписание в этой сборке демонстрационное.", color = Muted)
+                    Text("Расписание хранится на устройстве. Подключение школьной синхронизации ещё не настроено.", color = Muted)
                 }
             },
             confirmButton = {
@@ -280,6 +344,16 @@ private fun DnevnikApp() {
                 trashTasks = repository.loadTrash()
                 showTaskEditor = false
             }
+        )
+    }
+
+    if (showLessonEditor) {
+        LessonEditorDialog(
+            lesson = editingLesson,
+            weekday = editingWeekday,
+            onDismiss = { showLessonEditor = false },
+            onSave = ::saveLesson,
+            onDelete = { lesson -> deleteLesson(lesson.id) }
         )
     }
 
@@ -345,6 +419,7 @@ private fun ScreenColumn(
 private fun HomeScreen(
     tasks: List<HomeworkItem>,
     grades: List<GradeRecord>,
+    lessons: List<Lesson>,
     onOpenTask: (HomeworkItem) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAssistant: () -> Unit,
@@ -354,7 +429,7 @@ private fun HomeScreen(
     val today = LocalDate.now()
     val overdue = active.count { runCatching { LocalDate.parse(it.due).isBefore(today) }.getOrDefault(false) }
     val tomorrow = active.count { runCatching { LocalDate.parse(it.due) == today.plusDays(1) }.getOrDefault(false) }
-    val upcoming = LessonPlan.upcoming()
+    val upcoming = ScheduleRules.upcoming(lessons)
     ScreenColumn(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column {
@@ -531,8 +606,9 @@ private fun GradeCard(item: GradeRecord, onClick: () -> Unit = {}) {
 }
 
 @Composable
-private fun LessonRow(lesson: Lesson) {
+private fun LessonRow(lesson: Lesson, onClick: () -> Unit = {}) {
     Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = Panel),
         shape = RoundedCornerShape(16.dp)
     ) {
@@ -540,12 +616,19 @@ private fun LessonRow(lesson: Lesson) {
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(4.dp, 32.dp).clip(CircleShape).background(Color(lesson.colorHex)))
+            Box(Modifier.size(4.dp, 36.dp).clip(CircleShape).background(Color(lesson.colorHex)))
             Spacer(Modifier.width(10.dp))
-            Text(lesson.start, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("${lesson.start}\n${lesson.end}", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(10.dp))
-            Text(lesson.subject, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(lesson.room, color = Blue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("${lesson.number}. ${lesson.subject}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                val details = listOf(
+                    lesson.room.takeIf { it.isNotBlank() }?.let { "каб. $it" },
+                    lesson.teacher.takeIf { it.isNotBlank() }
+                ).filterNotNull().joinToString(" · ")
+                if (details.isNotBlank()) Text(details, color = Muted, fontSize = 10.sp)
+            }
+            Text("›", color = Blue, fontSize = 22.sp)
         }
     }
 }
@@ -701,15 +784,69 @@ private fun TrashHomeworkCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LessonsScreen(modifier: Modifier = Modifier) {
+private fun LessonsScreen(
+    lessons: List<Lesson>,
+    onEditLesson: (Lesson?, Int) -> Unit,
+    onCopyPreviousDay: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var selectedDay by remember { mutableStateOf(LocalDate.now().dayOfWeek.value) }
+    val dayNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+    val dayLessons = ScheduleRules.forWeekday(lessons, selectedDay)
     ScreenColumn(modifier) {
         Text("РАСПИСАНИЕ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("Уроки", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        EmptyStateCard(
-            "Расписание пока не подключено",
-            "Здесь появятся реальные уроки после настройки школьной синхронизации или локального редактора расписания.",
-            "calendar"
+        Text("Локальное расписание · ${lessons.size} уроков", color = Muted, fontSize = 12.sp)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            maxItemsInEachRow = 4
+        ) {
+            dayNames.forEachIndexed { index, label ->
+                val day = index + 1
+                FilterChip(
+                    selected = selectedDay == day,
+                    onClick = { selectedDay = day },
+                    label = { Text(label) }
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    LocalDate.now().with(java.time.DayOfWeek.of(selectedDay))
+                        .format(DateTimeFormatter.ofPattern("EEEE", Locale("ru")))
+                        .replaceFirstChar { it.uppercase(Locale("ru")) },
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text("${dayLessons.size} уроков · до ${ScheduleRules.finishTime(lessons, selectedDay)}", color = Muted, fontSize = 11.sp)
+            }
+            TextButton(onClick = { onEditLesson(null, selectedDay) }) { Text("Добавить урок") }
+        }
+        if (dayLessons.isEmpty()) {
+            EmptyStateCard(
+                "На этот день уроков нет",
+                "Добавь урок вручную или скопируй расписание предыдущего дня.",
+                "calendar"
+            )
+        } else {
+            dayLessons.forEach { lesson ->
+                LessonRow(lesson) { onEditLesson(lesson, selectedDay) }
+            }
+        }
+        if (selectedDay > 1 && ScheduleRules.forWeekday(lessons, selectedDay - 1).isNotEmpty()) {
+            TextButton(onClick = { onCopyPreviousDay(selectedDay) }) {
+                Text("Скопировать расписание предыдущего дня")
+            }
+        }
+        Text(
+            "Изменения сохраняются на устройстве. Синхронизация с электронной школой пока не подключена.",
+            color = Muted,
+            fontSize = 11.sp
         )
     }
 }
@@ -798,14 +935,19 @@ private fun LessonStatusCard(upcoming: ru.santozze.dnevnik.data.UpcomingLesson?)
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Muted))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(if (upcoming == null) Muted else Mint))
                 Spacer(Modifier.width(8.dp))
-                Text(if (upcoming == null) "Расписание не подключено" else if (upcoming.isTomorrow) "Уроки на сегодня завершены" else "Следующий урок", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (upcoming == null) "Расписание не настроено"
+                    else if (upcoming.daysUntil == 0) "Следующий урок сегодня"
+                    else "Ближайший учебный день",
+                    color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                )
             }
             Text(upcoming?.lesson?.subject ?: "Нет данных об уроках", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(
-                upcoming?.let { "${it.lesson.start}–${it.lesson.end}  ·  каб. ${it.lesson.room}" }
-                    ?: "Подключи школьный источник или добавь расписание вручную.",
+                upcoming?.let { "${ScheduleRules.dateLabel(it.daysUntil)} · ${it.lesson.start}–${it.lesson.end} · каб. ${it.lesson.room}" }
+                    ?: "Добавь уроки в разделе «Уроки», чтобы заполнить виджет и главную страницу.",
                 color = Muted, fontSize = 12.sp
             )
         }
@@ -851,7 +993,7 @@ private fun NextDayCard(upcoming: ru.santozze.dnevnik.data.UpcomingLesson?) {
                 fontSize = 16.sp, fontWeight = FontWeight.Bold
             )
             Text(
-                upcoming?.let { if (it.isTomorrow) "Завтра · ${LessonPlan.dateLabel(true)}" else "Сегодня · ${LessonPlan.dateLabel(false)}" }
+                upcoming?.let { ScheduleRules.dateLabel(it.daysUntil) }
                     ?: "После подключения школы здесь появятся ближайшие уроки.",
                 color = Muted, fontSize = 11.sp
             )
@@ -999,6 +1141,72 @@ private fun TaskEditorDialog(
 }
 
 
+
+@Composable
+private fun LessonEditorDialog(
+    lesson: Lesson?,
+    weekday: Int,
+    onDismiss: () -> Unit,
+    onSave: (Lesson) -> Unit,
+    onDelete: (Lesson) -> Unit
+) {
+    var number by remember(lesson?.id) { mutableStateOf(lesson?.number?.toString() ?: "1") }
+    var subject by remember(lesson?.id) { mutableStateOf(lesson?.subject ?: "") }
+    var start by remember(lesson?.id) { mutableStateOf(lesson?.start ?: "") }
+    var end by remember(lesson?.id) { mutableStateOf(lesson?.end ?: "") }
+    var room by remember(lesson?.id) { mutableStateOf(lesson?.room ?: "") }
+    var teacher by remember(lesson?.id) { mutableStateOf(lesson?.teacher ?: "") }
+    val candidate = Lesson(
+        id = lesson?.id ?: java.util.UUID.randomUUID().toString(),
+        number = number.toIntOrNull() ?: 0,
+        subject = subject.trim(),
+        start = start.trim(),
+        end = end.trim(),
+        room = room.trim(),
+        teacher = teacher.trim(),
+        colorHex = lesson?.colorHex ?: 0xFF9BDCCB,
+        weekday = weekday
+    )
+    val valid = ScheduleRules.isValid(candidate)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text(if (lesson == null) "Новый урок" else "Изменить урок", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(value = number, onValueChange = { number = it.filter(Char::isDigit).take(2) },
+                    label = { Text("Номер урока") }, singleLine = true)
+                OutlinedTextField(value = subject, onValueChange = { subject = it },
+                    label = { Text("Предмет") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = start, onValueChange = { start = it }, label = { Text("Начало · ЧЧ:ММ") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = end, onValueChange = { end = it }, label = { Text("Конец · ЧЧ:ММ") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                OutlinedTextField(value = room, onValueChange = { room = it }, label = { Text("Кабинет") }, singleLine = true)
+                OutlinedTextField(value = teacher, onValueChange = { teacher = it }, label = { Text("Преподаватель") }, singleLine = true)
+                if (!valid && (subject.isNotBlank() || start.isNotBlank() || end.isNotBlank())) {
+                    Text("Проверь предмет, номер и время. Конец урока должен быть позже начала.", color = Color(0xFFFF9A9A), fontSize = 11.sp)
+                }
+                val weekdayLabel = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс").getOrElse(weekday - 1) { "—" }
+                Text("День: $weekdayLabel", color = Muted, fontSize = 11.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid, onClick = { onSave(candidate) }) { Text("Сохранить") }
+        },
+        dismissButton = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (lesson != null) TextButton(onClick = { onDelete(lesson) }) {
+                    Text("Удалить", color = Color(0xFFFF9A9A))
+                }
+                TextButton(onClick = onDismiss) { Text("Отмена") }
+            }
+        }
+    )
+}
 
 @Composable
 private fun GradeEditorDialog(
