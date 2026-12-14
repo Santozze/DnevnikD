@@ -28,6 +28,10 @@ test -x "$app/Dnevnik"
 extension="$app/PlugIns/NextLesson.appex"
 test -d "$extension"
 test -f "$extension/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.0' "$app/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.0' "$extension/Info.plist"
+test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")" = 1.0
+test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$extension/Info.plist")" = 1.0
 extension_executable="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$extension/Info.plist")"
 test -x "$extension/$extension_executable"
 
