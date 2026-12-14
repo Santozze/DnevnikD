@@ -1164,4 +1164,224 @@ home_file.write_text(home_source, encoding="utf-8")
 
 print("iOS homework list redesigned.")
 
+
+
+# 11. Add a backwards-compatible audit trail for user-entered iOS grades.
+patch_swift("DiaryStore.swift",
+"""struct PendingHomework: Codable {
+    var id: String
+    var subject: String
+    var text: String
+    var due: Int
+    var done: Bool
+    var materials: [Material]
+}
+
+struct DiaryState: Codable {
+""",
+"""struct PendingHomework: Codable {
+    var id: String
+    var subject: String
+    var text: String
+    var due: Int
+    var done: Bool
+    var materials: [Material]
+}
+
+enum MarkChangeType: String, Codable {
+    case created
+    case updated
+    case deleted
+    case restored
+}
+
+struct MarkChange: Codable, Identifiable {
+    var id = UUID().uuidString
+    var markID: String
+    var type: MarkChangeType
+    var changedAt = Int(Date.now.timeIntervalSince1970 * 1000)
+    var before: Mark?
+    var after: Mark?
+}
+
+enum MarkHistory {
+    static func diff(before: [Mark], after: [Mark], changedAt: Int = Int(Date.now.timeIntervalSince1970 * 1000)) -> [MarkChange] {
+        var oldByID: [String: Mark] = [:]
+        var newByID: [String: Mark] = [:]
+        before.forEach { oldByID[$0.id] = $0 }
+        after.forEach { newByID[$0.id] = $0 }
+        var changes: [MarkChange] = []
+        for mark in before where newByID[mark.id] == nil {
+            changes.append(MarkChange(markID: mark.id, type: .deleted, changedAt: changedAt, before: mark))
+        }
+        for mark in after {
+            guard let previous = oldByID[mark.id] else {
+                changes.append(MarkChange(markID: mark.id, type: .created, changedAt: changedAt, after: mark))
+                continue
+            }
+            if previous != mark {
+                changes.append(MarkChange(markID: mark.id, type: .updated, changedAt: changedAt, before: previous, after: mark))
+            }
+        }
+        return changes
+    }
+}
+
+struct DiaryState: Codable {
+""",
+"iOS mark history models")
+
+patch_swift("DiaryStore.swift",
+"""    var pendingHomework: [PendingHomework] = []
+    var schoolSchedule = false
+}""",
+"""    var pendingHomework: [PendingHomework] = []
+    var schoolSchedule = false
+    // Optional so existing diary-state.json files decode without migration.
+    var markHistory: [MarkChange]? = nil
+}""",
+"backwards compatible history state")
+
+patch_swift("DiaryStore.swift",
+"""    var diary: Diary { state.diary }
+    var marks: [Mark] {
+""",
+"""    var diary: Diary { state.diary }
+    var markHistory: [MarkChange] { state.markHistory ?? [] }
+    var marks: [Mark] {
+""",
+"history accessor")
+
+patch_swift("DiaryStore.swift",
+"""    func edit(_ update: (inout Diary) -> Void) {
+        var updated = state
+        update(&updated.diary)
+        do { try persist(updated) }
+        catch { self.error = "Не удалось сохранить дневник. " + error.localizedDescription }
+    }
+
+    func replaceDiary(_ diary: Diary) { edit { $0 = diary } }
+""",
+"""    func edit(_ update: (inout Diary) -> Void) {
+        var updated = state
+        let previousMarks = state.diary.manualMarks ?? []
+        update(&updated.diary)
+        let currentMarks = updated.diary.manualMarks ?? []
+        let detected = MarkHistory.diff(before: previousMarks, after: currentMarks)
+        if !detected.isEmpty {
+            let existing = updated.markHistory ?? []
+            let changes = detected.map { change -> MarkChange in
+                if change.type == .created,
+                   existing.last(where: { $0.markID == change.markID })?.type == .deleted {
+                    var restored = change
+                    restored.type = .restored
+                    return restored
+                }
+                return change
+            }
+            updated.markHistory = Array((existing + changes).suffix(500))
+        }
+        do { try persist(updated) }
+        catch { self.error = "Не удалось сохранить дневник. " + error.localizedDescription }
+    }
+
+    func restoreMarkChange(_ changeID: String) -> Bool {
+        guard let entry = markHistory.first(where: { $0.id == changeID && $0.type == .deleted }),
+              let snapshot = entry.before else { return false }
+        let current = diary.manualMarks ?? []
+        guard !current.contains(where: { $0.id == snapshot.id }) else { return false }
+        edit { value in
+            var marks = value.manualMarks ?? []
+            marks.append(snapshot)
+            value.manualMarks = marks
+        }
+        return (diary.manualMarks ?? []).contains(where: { $0.id == snapshot.id })
+    }
+
+    func replaceDiary(_ diary: Diary) { edit { $0 = diary } }
+""",
+"record history and restore")
+
+patch_swift("Marks.swift",
+"""        List {
+            ForEach((store.diary.manualMarks ?? []).sorted { $0.date > $1.date }) { mark in
+""",
+"""        List {
+            Section {
+                NavigationLink("История изменений") {
+                    MarkHistoryScreen()
+                }
+            }
+            ForEach((store.diary.manualMarks ?? []).sorted { $0.date > $1.date }) { mark in
+""",
+"history navigation")
+
+with (ROOT / "Marks.swift").open("a", encoding="utf-8") as file:
+    file.write(r"""
+
+private struct MarkHistoryScreen: View {
+    @EnvironmentObject private var store: DiaryStore
+
+    var body: some View {
+        List {
+            if store.markHistory.isEmpty {
+                Text("История изменений пока пуста.")
+                    .foregroundStyle(DiaryPalette.secondary)
+            }
+            ForEach(store.markHistory.sorted { $0.changedAt > $1.changedAt }) { entry in
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        Text(title(entry.type)).font(.headline)
+                        Spacer()
+                        Text(Date(timeIntervalSince1970: Double(entry.changedAt) / 1000)
+                            .formatted(date: .abbreviated, time: .shortened))
+                            .font(.caption)
+                            .foregroundStyle(DiaryPalette.secondary)
+                    }
+                    if let mark = entry.after ?? entry.before {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(mark.subject).font(.subheadline.weight(.semibold))
+                                Text(SchoolCalendar.title(mark.date) + (mark.form.isEmpty ? "" : " · " + mark.form))
+                                    .font(.caption)
+                                    .foregroundStyle(DiaryPalette.secondary)
+                            }
+                            Spacer()
+                            MarkBadge(mark: mark)
+                        }
+                    }
+                    if entry.type == .updated, let before = entry.before, let after = entry.after {
+                        Text("\(before.value) → \(after.value)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(DiaryPalette.secondary)
+                    }
+                    if entry.type == .deleted,
+                       let snapshot = entry.before,
+                       !(store.diary.manualMarks ?? []).contains(where: { $0.id == snapshot.id }) {
+                        Button("Восстановить оценку") {
+                            _ = store.restoreMarkChange(entry.id)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        }
+        .diaryForm()
+        .navigationTitle("История оценок")
+    }
+
+    private func title(_ type: MarkChangeType) -> String {
+        switch type {
+        case .created: return "Оценка добавлена"
+        case .updated: return "Оценка изменена"
+        case .deleted: return "Оценка удалена"
+        case .restored: return "Оценка восстановлена"
+        }
+    }
+}
+""")
+
+print("iOS manual grade history and restore support added.")
+
 print("Dnevnik UI redesign, storyboard fix, and IPA packaging fix applied.")
