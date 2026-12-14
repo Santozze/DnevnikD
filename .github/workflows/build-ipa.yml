@@ -1,63 +1,95 @@
-name: Build Dnevnik Drops IPA
-
+name: Dnevnik mobile 1.2
 on:
-  workflow_dispatch:
   push:
-    paths:
-      - "DnevnikDropsNext.zip"
-      - "ci/redesign.py"
-      - ".github/workflows/build-ipa.yml"
-
+    branches: [release-1.2]
+    paths: ['.github/workflows/build-ipa.yml', 'mobile.patch', 'ios-app/**', 'android-app/**']
 permissions:
-  contents: write
-
+  contents: read
 jobs:
-  build:
+  source:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.prepare.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: prepare
+        run: |
+          if test -f mobile.patch; then
+            echo 'f6a2015c3c5ae5e2d07f22dcf4d3b8a1e2952d7919aa8b5ee2c9ba76c46b74a8  mobile.patch' | sha256sum -c -
+            git apply --index mobile.patch
+            git rm mobile.patch
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Dnevnik 1.2: Today, Material 3, Liquid Glass and schedule fixes'
+            git push origin HEAD:release-1.2
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  ios:
+    needs: source
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Unpack Xcode project
-        run: |
-          test -f DnevnikDropsNext.zip
-          mkdir -p unpacked
-          unzip -q DnevnikDropsNext.zip -d unpacked
-          test -d unpacked/DnevnikDropsNext/Dnevnik.xcodeproj
-          cp -R unpacked/DnevnikDropsNext/. .
-
-      - name: Apply redesigned interface and storyboard fix
-        run: python3 ci/redesign.py
-
-      - name: Publish complete iOS source tree
-        run: |
-          mkdir -p ios-app
-          rsync -a --delete Dnevnik/ ios-app/Dnevnik/
-          rsync -a --delete NextLesson/ ios-app/NextLesson/
-          rsync -a --delete Dnevnik.xcodeproj/ ios-app/Dnevnik.xcodeproj/
-          rsync -a --delete scripts/ ios-app/scripts/
-          cp Info.plist Dnevnik.entitlements LaunchScreen.storyboard ios-app/
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ios-app
-          if ! git diff --cached --quiet; then
-            git commit -m "build: publish complete generated iOS source"
-            git push
-          fi
-
-      - name: Verify Xcode project
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.commit }}
+          persist-credentials: false
+      - working-directory: ios-app
         run: |
           xcodebuild -version
-          xcodebuild -list -project Dnevnik.xcodeproj
-
-      - name: Build unsigned IPA
-        run: ./scripts/build-ipa.sh
-
-      - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
+          plutil -lint Dnevnik/Info.plist NextLesson/Info.plist
+          xcrun swiftc -frontend -parse Dnevnik/*.swift
+          bash scripts/build-ipa.sh
+          mv dist/Dnevnik-unsigned.ipa ../Dnevnik-1.2-unsigned.ipa
+      - uses: actions/upload-artifact@v4
         with:
-          name: DnevnikDrops-unsigned-IPA
-          path: dist/Dnevnik-unsigned.ipa
+          name: ios
+          path: Dnevnik-1.2-unsigned.ipa
           if-no-files-found: error
-          retention-days: 14
+  android:
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f -print -quit)
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" 'platforms;android-37.0' 'build-tools;36.0.0'
+      - run: gradle -p android-app --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - run: |
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk Dnevnik-1.2-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Dnevnik-1.2-debug.apk
+          grep '<testsuite ' android-app/app/build/test-results/testDebugUnitTest/*.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: Dnevnik-1.2-debug.apk
+          if-no-files-found: error
+  draft:
+    needs: [source, ios, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REV: ${{ needs.source.outputs.commit }}
+        run: |
+          sha256sum *.ipa *.apk | tee SHA256SUMS.txt
+          gh release create v1.2.0 --draft --prerelease --target "$REV" --title 'Dnevnik 1.2 · Material 3 и Liquid Glass' --notes 'Новый экран «Сегодня», быстрый доступ к заданиям и оценкам, обновлённое оформление. На Android исправлены переход к следующей учебной неделе и доступ к истории удалённых оценок. Android — тестовый APK с отладочной подписью. Перед обновлением сохраните резервную копию. Синхронизация со школой и ассистент на Android пока недоступны. iOS — неподписанный IPA (версия 5.6, сборка 22), требуется подпись. Проверка на реальных устройствах не проводилась.' *.apk *.ipa SHA256SUMS.txt
