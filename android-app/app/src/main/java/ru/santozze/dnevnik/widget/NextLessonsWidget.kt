@@ -25,12 +25,13 @@ import androidx.glance.unit.ColorProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.santozze.dnevnik.MainActivity
-import ru.santozze.dnevnik.data.LessonPlan
+import ru.santozze.dnevnik.data.ScheduleRepository
+import ru.santozze.dnevnik.data.ScheduleRules
 
 class NextLessonsWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
-            val upcoming = LessonPlan.upcoming()
+            val upcoming = ScheduleRepository(context).upcoming()
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
@@ -85,7 +86,7 @@ class NextLessonsWidget : GlanceAppWidget() {
                         )
                     }
                     Text(
-                        text = LessonPlan.dateLabel(upcoming.isTomorrow),
+                        text = ScheduleRules.dateLabel(upcoming.daysUntil),
                         style = TextStyle(color = ColorProvider(Color(0xFF8E9992)), fontSize = 10.sp)
                     )
                 }
