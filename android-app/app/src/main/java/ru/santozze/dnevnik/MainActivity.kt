@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,6 +67,8 @@ import androidx.compose.ui.unit.sp
 import ru.santozze.dnevnik.data.Lesson
 import ru.santozze.dnevnik.data.LessonPlan
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.cos
@@ -128,6 +131,8 @@ private fun DnevnikApp() {
     var tasks by remember { mutableStateOf(repository.loadHomework()) }
     var grades by remember { mutableStateOf(repository.loadGrades()) }
     var gradeScale by remember { mutableStateOf(repository.loadGradeScale()) }
+    var gradeHistory by remember { mutableStateOf(repository.loadGradeHistory()) }
+    var showGradeHistory by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showSchool by remember { mutableStateOf(false) }
     var showTaskEditor by remember { mutableStateOf(false) }
@@ -189,6 +194,10 @@ private fun DnevnikApp() {
                 scale = gradeScale,
                 onScaleChange = { gradeScale = it; repository.saveGradeScale(it) },
                 onOpenGrade = ::openGrade,
+                onOpenHistory = {
+                    gradeHistory = repository.loadGradeHistory()
+                    showGradeHistory = true
+                },
                 modifier = Modifier.padding(inset)
             )
         }
@@ -243,6 +252,20 @@ private fun DnevnikApp() {
                 grades = grades.filterNot { it.id == id }
                 repository.saveGrades(grades)
                 showGradeEditor = false
+            }
+        )
+    }
+
+    if (showGradeHistory) {
+        GradeHistoryDialog(
+            entries = gradeHistory,
+            activeGradeIds = grades.mapTo(mutableSetOf()) { it.id },
+            onDismiss = { showGradeHistory = false },
+            onRestore = { changeId ->
+                if (repository.restoreDeletedGrade(changeId)) {
+                    grades = repository.loadGrades()
+                    gradeHistory = repository.loadGradeHistory()
+                }
             }
         )
     }
@@ -569,6 +592,7 @@ private fun GradesScreen(
     scale: GradeScale,
     onScaleChange: (GradeScale) -> Unit,
     onOpenGrade: (GradeRecord) -> Unit,
+    onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var grouping by remember { mutableStateOf("По предметам") }
@@ -582,6 +606,9 @@ private fun GradesScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SummaryTile("Записей", grades.size.toString(), Modifier.weight(1f))
             SummaryTile("Средний балл", scale.formatAverage(average), Modifier.weight(1f))
+        }
+        TextButton(onClick = onOpenHistory, enabled = grades.isNotEmpty()) {
+            Text("История изменений оценок")
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -883,4 +910,80 @@ private fun MySchoolScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
         EmptyStateCard("Данные школы ещё не подключены", "Оценки, домашние задания и расписание будут отображаться здесь после реализации авторизации.", "school")
     }
+}
+
+
+@Composable
+private fun GradeHistoryDialog(
+    entries: List<GradeChange>,
+    activeGradeIds: Set<String>,
+    onDismiss: () -> Unit,
+    onRestore: (String) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text("История оценок", fontWeight = FontWeight.Bold) },
+        text = {
+            if (entries.isEmpty()) {
+                Text("Изменений пока нет.", color = Muted)
+            } else {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    entries.asReversed().take(100).forEach { entry ->
+                        val snapshot = entry.after ?: entry.before
+                        val actionTitle = when (entry.type) {
+                            GradeChangeType.CREATED -> "Оценка добавлена"
+                            GradeChangeType.UPDATED -> "Оценка изменена"
+                            GradeChangeType.DELETED -> "Оценка удалена"
+                            GradeChangeType.RESTORED -> "Оценка восстановлена"
+                        }
+                        val timestamp = Instant.ofEpochMilli(entry.changedAt)
+                            .atZone(ZoneId.systemDefault())
+                            .format(DateTimeFormatter.ofPattern("dd.MM.yyyy · HH:mm", Locale("ru")))
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Raised),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(actionTitle, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                if (snapshot != null) {
+                                    Text(
+                                        "${snapshot.subject} · ${snapshot.value}",
+                                        color = Mint,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        "${gradeDateLabel(snapshot.date)} · вес ×${snapshot.weight}",
+                                        color = Muted,
+                                        fontSize = 11.sp
+                                    )
+                                    if (entry.type == GradeChangeType.UPDATED && entry.before != null && entry.after != null) {
+                                        Text(
+                                            "${entry.before.value} → ${entry.after.value}",
+                                            color = Muted,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
+                                Text(timestamp, color = Muted, fontSize = 10.sp)
+                                if (entry.type == GradeChangeType.DELETED && entry.gradeId !in activeGradeIds) {
+                                    TextButton(
+                                        onClick = { onRestore(entry.id) },
+                                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                                    ) { Text("Восстановить оценку") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
+    )
 }
