@@ -31,7 +31,6 @@ class NextLessonsWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             val upcoming = LessonPlan.upcoming()
-            val lesson = upcoming.lesson
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
@@ -42,56 +41,54 @@ class NextLessonsWidget : GlanceAppWidget() {
                 verticalAlignment = Alignment.Vertical.Top,
                 horizontalAlignment = Alignment.Horizontal.Start
             ) {
-                Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                if (upcoming == null) {
                     Text(
-                        text = "ДАЛЕЕ · ${lesson.number} ИЗ 7",
-                        style = TextStyle(
-                            color = ColorProvider(Color(0xFF9BDCCB)),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                        text = "РАСПИСАНИЕ",
+                        style = TextStyle(color = ColorProvider(Color(0xFF9BDCCB)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    )
+                    Spacer(modifier = GlanceModifier.height(9.dp))
+                    Text(
+                        text = "Нет подключённых уроков",
+                        style = TextStyle(color = ColorProvider(Color.White), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        text = "Открой Dnevnik и подключи школьное расписание",
+                        style = TextStyle(color = ColorProvider(Color(0xFFB5BDB8)), fontSize = 12.sp)
+                    )
+                } else {
+                    val lesson = upcoming.lesson
+                    Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                        Text(
+                            text = "ДАЛЕЕ · ${lesson.number}",
+                            style = TextStyle(color = ColorProvider(Color(0xFF9BDCCB)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         )
-                    )
-                    Spacer(modifier = GlanceModifier.defaultWeight())
-                    Text(
-                        text = if (upcoming.isTomorrow) "Завтра" else "Сегодня",
-                        style = TextStyle(color = ColorProvider(Color(0xFFB9C2BC)), fontSize = 11.sp)
-                    )
-                }
-                Spacer(modifier = GlanceModifier.height(7.dp))
-                Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                        Spacer(modifier = GlanceModifier.defaultWeight())
+                        Text(
+                            text = if (upcoming.isTomorrow) "Завтра" else "Сегодня",
+                            style = TextStyle(color = ColorProvider(Color(0xFFB9C2BC)), fontSize = 11.sp)
+                        )
+                    }
+                    Spacer(modifier = GlanceModifier.height(7.dp))
                     Text(
                         text = lesson.subject,
                         style = TextStyle(color = ColorProvider(Color.White), fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     )
-                    Spacer(modifier = GlanceModifier.defaultWeight())
                     Text(
-                        text = "каб. ${lesson.room}",
-                        style = TextStyle(color = ColorProvider(Color(0xFF8DB7FF)), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        text = "${lesson.start}–${lesson.end}   ·   каб. ${lesson.room}",
+                        style = TextStyle(color = ColorProvider(Color(0xFFB5BDB8)), fontSize = 12.sp)
                     )
-                }
-                Text(
-                    text = "${lesson.start}–${lesson.end}   ·   Домой в ${LessonPlan.finishTime()}",
-                    style = TextStyle(color = ColorProvider(Color(0xFFB5BDB8)), fontSize = 12.sp)
-                )
-                Spacer(modifier = GlanceModifier.height(9.dp))
-                val next = upcoming.following
-                if (next != null) {
-                    Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                    upcoming.following?.let { next ->
+                        Spacer(modifier = GlanceModifier.height(9.dp))
                         Text(
-                            text = "СЛЕДОМ  ·  ${next.subject}",
+                            text = "СЛЕДОМ · ${next.subject} · ${next.start}",
                             style = TextStyle(color = ColorProvider(Color(0xFFDEE4DF)), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         )
-                        Spacer(modifier = GlanceModifier.defaultWeight())
-                        Text(
-                            text = "${next.start}  ·  ${next.room}",
-                            style = TextStyle(color = ColorProvider(Color(0xFF8DB7FF)), fontSize = 11.sp)
-                        )
                     }
+                    Text(
+                        text = LessonPlan.dateLabel(upcoming.isTomorrow),
+                        style = TextStyle(color = ColorProvider(Color(0xFF8E9992)), fontSize = 10.sp)
+                    )
                 }
-                Text(
-                    text = LessonPlan.dateLabel(upcoming.isTomorrow),
-                    style = TextStyle(color = ColorProvider(Color(0xFF8E9992)), fontSize = 10.sp)
-                )
             }
         }
     }
