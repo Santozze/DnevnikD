@@ -206,7 +206,7 @@ new_tail = '''struct HomeworkDrops: View {
         return Button {
             if item.done {
                 withAnimation(.spring(response: 0.38, dampingFraction: 0.56)) {
-                    poppedIDs.insert(item.id)
+                    _ = poppedIDs.insert(item.id)
                 }
             } else {
                 open(item, CGPoint(x: fieldFrame.minX + centerX, y: fieldFrame.minY + centerY))
