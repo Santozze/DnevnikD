@@ -90,4 +90,11 @@ class ScheduleRulesTest {
     fun returnsNullWithoutAConfiguredLesson() {
         assertNull(ScheduleRules.upcoming(emptyList(), LocalDateTime.of(2026, 12, 14, 8, 0)))
     }
+
+    @Test
+    fun onlyConfiguredDayRepeatsNextWeek() {
+        val monday = lesson("weekly", 1, 1, "Физика", "08:00", "08:40")
+        val afterSchool = LocalDateTime.of(2026, 12, 14, 18, 30)
+        assertEquals(7, ScheduleRules.upcoming(listOf(monday), afterSchool)?.daysUntil)
+    }
 }

@@ -63,7 +63,7 @@ object ScheduleRules {
         val today = now.dayOfWeek.value
         val minuteNow = now.hour * 60 + now.minute
 
-        for (offset in 0..6) {
+        for (offset in 0..7) {
             val weekday = ((today - 1 + offset) % 7) + 1
             val dayLessons = normalized.filter { it.weekday == weekday }
             val index = dayLessons.indexOfFirst { lesson ->

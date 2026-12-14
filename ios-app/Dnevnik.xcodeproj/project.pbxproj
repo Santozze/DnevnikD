@@ -1,0 +1,795 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		111100000000000000000010 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Appearance.swift;
+			sourceTree = "<group>";
+		};
+		111100000000000000000011 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Assistant.swift;
+			sourceTree = "<group>";
+		};
+		111100000000000000000012 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = AssistantScreen.swift;
+			sourceTree = "<group>";
+		};
+		111100000000000000000013 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Diary.swift;
+			sourceTree = "<group>";
+		};
+		111100000000000000000014 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = DiaryHome.swift;
+			sourceTree = "<group>";
+		};
+		111100000000000000000015 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = DiaryStore.swift;
+			sourceTree = "<group>";
+		};
+		111100000000000000000016 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = DiaryWall.swift;
+			sourceTree = "<group>";
+		};
+		111100000000000000000017 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = DnevnikApp.swift;
+			sourceTree = "<group>";
+		};
+		111100000000000000000018 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = DropLayout.swift;
+			sourceTree = "<group>";
+		};
+		111100000000000000000019 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Editors.swift;
+			sourceTree = "<group>";
+		};
+		11110000000000000000001A = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Marks.swift;
+			sourceTree = "<group>";
+		};
+		11110000000000000000001B = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = MaterialTheme.swift;
+			sourceTree = "<group>";
+		};
+		11110000000000000000001C = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = MatrixDisplay.swift;
+			sourceTree = "<group>";
+		};
+		11110000000000000000001D = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SchoolAPI.swift;
+			sourceTree = "<group>";
+		};
+		11110000000000000000001E = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SchoolData.swift;
+			sourceTree = "<group>";
+		};
+		11110000000000000000001F = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SchoolScreen.swift;
+			sourceTree = "<group>";
+		};
+		111100000000000000000020 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WidgetSnapshot.swift;
+			sourceTree = "<group>";
+		};
+		111100000000000000000021 = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+		};
+		111100000000000000000022 = {
+			isa = PBXFileReference;
+			lastKnownFileType = file.storyboard;
+			path = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+		111100000000000000000023 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		111100000000000000000024 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000010;
+		};
+		111100000000000000000025 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000011;
+		};
+		111100000000000000000026 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000012;
+		};
+		111100000000000000000027 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000013;
+		};
+		111100000000000000000028 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000014;
+		};
+		111100000000000000000029 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000015;
+		};
+		11110000000000000000002A = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000016;
+		};
+		11110000000000000000002B = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000017;
+		};
+		11110000000000000000002C = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000018;
+		};
+		11110000000000000000002D = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000019;
+		};
+		11110000000000000000002E = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001A;
+		};
+		11110000000000000000002F = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001B;
+		};
+		111100000000000000000030 = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001C;
+		};
+		111100000000000000000031 = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001D;
+		};
+		111100000000000000000032 = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001E;
+		};
+		111100000000000000000033 = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001F;
+		};
+		111100000000000000000034 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000020;
+		};
+		111100000000000000000035 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000021;
+		};
+		111100000000000000000036 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000022;
+		};
+		111100000000000000000006 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Dnevnik.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		111100000000000000000003 = {
+			isa = PBXGroup;
+			children = (
+				111100000000000000000004,
+				111100000000000000000039,
+				111100000000000000000005,
+			);
+			sourceTree = "<group>";
+		};
+		111100000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				111100000000000000000010,
+				111100000000000000000011,
+				111100000000000000000012,
+				111100000000000000000013,
+				111100000000000000000014,
+				111100000000000000000015,
+				111100000000000000000016,
+				111100000000000000000017,
+				111100000000000000000018,
+				111100000000000000000019,
+				11110000000000000000001A,
+				11110000000000000000001B,
+				11110000000000000000001C,
+				11110000000000000000001D,
+				11110000000000000000001E,
+				11110000000000000000001F,
+				111100000000000000000020,
+				111100000000000000000021,
+				111100000000000000000022,
+				111100000000000000000023,
+			);
+			path = Dnevnik;
+			sourceTree = "<group>";
+		};
+		111100000000000000000005 = {
+			isa = PBXGroup;
+			children = (
+				111100000000000000000006,
+				11110000000000000000003D,
+				11110000000000000000003E,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		111100000000000000000007 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				111100000000000000000024,
+				111100000000000000000025,
+				111100000000000000000026,
+				111100000000000000000027,
+				111100000000000000000028,
+				111100000000000000000029,
+				11110000000000000000002A,
+				11110000000000000000002B,
+				11110000000000000000002C,
+				11110000000000000000002D,
+				11110000000000000000002E,
+				11110000000000000000002F,
+				111100000000000000000030,
+				111100000000000000000031,
+				111100000000000000000032,
+				111100000000000000000033,
+				111100000000000000000034,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		111100000000000000000008 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				111100000000000000000035,
+				111100000000000000000036,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		111100000000000000000009 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		111100000000000000000002 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 11110000000000000000000B;
+			buildPhases = (
+				111100000000000000000007,
+				111100000000000000000009,
+				111100000000000000000008,
+				111100000000000000000065,
+			);
+			buildRules = ();
+			dependencies = (
+				11110000000000000000004C,
+			);
+			name = Dnevnik;
+			productName = Dnevnik;
+			productReference = 111100000000000000000006;
+			productType = "com.apple.product-type.application";
+		};
+		111100000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 1630;
+				BuildIndependentTargetsInParallel = YES;
+			};
+			buildConfigurationList = 11110000000000000000000A;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (ru, Base);
+			mainGroup = 111100000000000000000003;
+			productRefGroup = 111100000000000000000005;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				111100000000000000000002,
+				111100000000000000000037,
+				111100000000000000000038,
+			);
+		};
+		11110000000000000000000C = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+			};
+			name = Debug;
+		};
+		11110000000000000000000D = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		11110000000000000000000E = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = Dnevnik/Dnevnik.entitlements;
+				DNEVNIK_WIDGET_GROUP = group.org.dnevnik.ios.widgets;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DNEVNIK_WIDGETS";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Dnevnik/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = org.dnevnik.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				MARKETING_VERSION = 5.6;
+				CURRENT_PROJECT_VERSION = 22;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+			name = Debug;
+		};
+		11110000000000000000000F = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = Dnevnik/Dnevnik.entitlements;
+				DNEVNIK_WIDGET_GROUP = group.org.dnevnik.ios.widgets;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DNEVNIK_WIDGETS";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Dnevnik/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = org.dnevnik.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				MARKETING_VERSION = 5.6;
+				CURRENT_PROJECT_VERSION = 22;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+			name = Release;
+		};
+		11110000000000000000000A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				11110000000000000000000C,
+				11110000000000000000000D,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		11110000000000000000000B = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				11110000000000000000000E,
+				11110000000000000000000F,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		111100000000000000000039 = {
+			isa = PBXGroup;
+			children = (
+				11110000000000000000003A,
+				11110000000000000000003B,
+				11110000000000000000003C,
+			);
+			path = NextLesson;
+			sourceTree = "<group>";
+		};
+		11110000000000000000003A = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = NextLesson.swift;
+			sourceTree = "<group>";
+		};
+		11110000000000000000003B = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		11110000000000000000003C = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = Widgets.entitlements;
+			sourceTree = "<group>";
+		};
+		11110000000000000000003D = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = DnevnikWidgets.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		11110000000000000000003E = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = NextLesson.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		11110000000000000000004E = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000010;
+		};
+		11110000000000000000004F = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000011;
+		};
+		111100000000000000000050 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000012;
+		};
+		111100000000000000000051 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000013;
+		};
+		111100000000000000000052 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000014;
+		};
+		111100000000000000000053 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000015;
+		};
+		111100000000000000000054 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000016;
+		};
+		111100000000000000000055 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000017;
+		};
+		111100000000000000000056 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000018;
+		};
+		111100000000000000000057 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000019;
+		};
+		111100000000000000000058 = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001A;
+		};
+		111100000000000000000059 = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001B;
+		};
+		11110000000000000000005A = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001C;
+		};
+		11110000000000000000005B = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001D;
+		};
+		11110000000000000000005C = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001E;
+		};
+		11110000000000000000005D = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000001F;
+		};
+		11110000000000000000005E = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000020;
+		};
+		11110000000000000000005F = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000021;
+		};
+		111100000000000000000060 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000022;
+		};
+		111100000000000000000061 = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000003A;
+		};
+		111100000000000000000062 = {
+			isa = PBXBuildFile;
+			fileRef = 111100000000000000000020;
+		};
+		11110000000000000000003F = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				11110000000000000000004E,
+				11110000000000000000004F,
+				111100000000000000000050,
+				111100000000000000000051,
+				111100000000000000000052,
+				111100000000000000000053,
+				111100000000000000000054,
+				111100000000000000000055,
+				111100000000000000000056,
+				111100000000000000000057,
+				111100000000000000000058,
+				111100000000000000000059,
+				11110000000000000000005A,
+				11110000000000000000005B,
+				11110000000000000000005C,
+				11110000000000000000005D,
+				11110000000000000000005E,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		111100000000000000000040 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				11110000000000000000005F,
+				111100000000000000000060,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		111100000000000000000041 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		111100000000000000000043 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				111100000000000000000061,
+				111100000000000000000062,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		111100000000000000000044 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		111100000000000000000045 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		111100000000000000000063 = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000003E;
+			settings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); };
+		};
+		111100000000000000000042 = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				111100000000000000000063,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		11110000000000000000004D = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 111100000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = 111100000000000000000038;
+			remoteInfo = NextLesson;
+		};
+		11110000000000000000004C = {
+			isa = PBXTargetDependency;
+			target = 111100000000000000000038;
+			targetProxy = 11110000000000000000004D;
+		};
+		111100000000000000000037 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 111100000000000000000046;
+			buildPhases = (
+				11110000000000000000003F,
+				111100000000000000000041,
+				111100000000000000000040,
+				111100000000000000000042,
+			);
+			buildRules = ();
+			dependencies = (
+				11110000000000000000004C,
+			);
+			name = "Dnevnik Widgets";
+			productName = DnevnikWidgets;
+			productReference = 11110000000000000000003D;
+			productType = "com.apple.product-type.application";
+		};
+		111100000000000000000038 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 111100000000000000000047;
+			buildPhases = (
+				111100000000000000000043,
+				111100000000000000000044,
+				111100000000000000000045,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = NextLesson;
+			productName = NextLesson;
+			productReference = 11110000000000000000003E;
+			productType = "com.apple.product-type.app-extension";
+		};
+		111100000000000000000048 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Dnevnik/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = org.dnevnik.ios.widgets;
+				PRODUCT_NAME = DnevnikWidgets;
+				MARKETING_VERSION = 5.6;
+				CURRENT_PROJECT_VERSION = 22;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				CODE_SIGN_ENTITLEMENTS = NextLesson/Widgets.entitlements;
+				DNEVNIK_WIDGET_GROUP = group.org.dnevnik.ios.widgets;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DNEVNIK_WIDGETS";
+			};
+			name = Debug;
+		};
+		111100000000000000000049 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Dnevnik/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = org.dnevnik.ios.widgets;
+				PRODUCT_NAME = DnevnikWidgets;
+				MARKETING_VERSION = 5.6;
+				CURRENT_PROJECT_VERSION = 22;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				CODE_SIGN_ENTITLEMENTS = NextLesson/Widgets.entitlements;
+				DNEVNIK_WIDGET_GROUP = group.org.dnevnik.ios.widgets;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DNEVNIK_WIDGETS";
+			};
+			name = Release;
+		};
+		111100000000000000000046 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				111100000000000000000048,
+				111100000000000000000049,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		11110000000000000000004A = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NextLesson/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = org.dnevnik.ios.widgets.nextlesson;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				MARKETING_VERSION = 5.6;
+				CURRENT_PROJECT_VERSION = 22;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				CODE_SIGN_ENTITLEMENTS = NextLesson/Widgets.entitlements;
+				DNEVNIK_WIDGET_GROUP = group.org.dnevnik.ios.widgets;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		11110000000000000000004B = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NextLesson/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = org.dnevnik.ios.widgets.nextlesson;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				MARKETING_VERSION = 5.6;
+				CURRENT_PROJECT_VERSION = 22;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				CODE_SIGN_ENTITLEMENTS = NextLesson/Widgets.entitlements;
+				DNEVNIK_WIDGET_GROUP = group.org.dnevnik.ios.widgets;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		111100000000000000000047 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				11110000000000000000004A,
+				11110000000000000000004B,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+
+		111100000000000000000064 = {
+			isa = PBXBuildFile;
+			fileRef = 11110000000000000000003E;
+			settings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); };
+		};
+		111100000000000000000065 = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				111100000000000000000064,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+};
+	rootObject = 111100000000000000000001;
+}
