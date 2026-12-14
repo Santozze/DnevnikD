@@ -403,4 +403,634 @@ if old_lipo not in script_text:
     raise SystemExit("Expected lipo verification command not found in scripts/build-ipa.sh")
 ipa_script.write_text(script_text.replace(old_lipo, new_lipo, 1), encoding="utf-8")
 
+
+
+# 9. Native iOS redesign for the school profile, grades, dashboard and editors.
+def patch_swift(path, old, new, label):
+    file = ROOT / path
+    source = file.read_text(encoding="utf-8")
+    if old not in source:
+        raise SystemExit(f"Expected iOS design block not found ({label}) in {path}")
+    file.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+# Replace the decorative dotted count with a compact native iOS count capsule.
+patch_swift("DiaryHome.swift",
+"""                MatrixDisplay(text: String(total)).frame(height: 32)
+                    .accessibilityLabel(tab == .tasks ? "Активных заданий \\(total)" : (markSort == "date" ? "Оценок \\(total)" : "Предметов с оценками \\(total)"))""",
+"""                HStack(spacing: 7) {
+                    Image(systemName: tab == .tasks ? "checklist" : "chart.bar.fill")
+                        .font(.caption.weight(.bold))
+                    Text(String(total))
+                        .font(.system(size: 19, weight: .bold, design: .rounded).monospacedDigit())
+                }
+                .foregroundStyle(theme.accent)
+                .padding(.horizontal, 13)
+                .frame(height: 38)
+                .background(theme.accentContainer, in: Capsule())
+                .overlay { Capsule().strokeBorder(DiaryPalette.outline, lineWidth: 0.8) }
+                .accessibilityLabel(tab == .tasks ? "Активных заданий \\(total)" : (markSort == "date" ? "Оценок \\(total)" : "Предметов с оценками \\(total)"))""",
+"native count capsule")
+
+# Replace the small status pill inside the top navigation with a two-line status control.
+patch_swift("DiaryHome.swift",
+"""                HStack(spacing: 8) {
+                    Circle().fill(theme.accent).frame(width: 7, height: 7)
+                    Text(moment.status).font(.subheadline.weight(.semibold)).lineLimit(1)
+                }
+                .padding(.horizontal, 15).padding(.vertical, 7)
+                .background(theme.raised, in: Capsule())
+                .overlay { GlassRim(radius: 24) }
+                .frame(minHeight: 44)""",
+"""                HStack(spacing: 10) {
+                    Image(systemName: moment.current != nil ? "book.fill" : (moment.next != nil ? "clock.fill" : "checkmark.circle.fill"))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(theme.accent)
+                        .frame(width: 32, height: 32)
+                        .background(theme.accentContainer, in: Circle())
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(moment.status).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text(moment.detail).font(.caption2).foregroundStyle(DiaryPalette.secondary).lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(theme.surface, in: Capsule())
+                .overlay { GlassRim(radius: 24) }
+                .frame(minHeight: 44)""",
+"top lesson status")
+
+# Improve the status panel and assistant banner on the home wall.
+patch_swift("DiaryWall.swift",
+"""                Button { showDay(moment.today) } label: {
+                    HStack(spacing: 10) {
+                        Circle().fill(theme.accent).frame(width: 8, height: 8)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(moment.status).font(.subheadline.weight(.semibold))
+                            Text(moment.detail).font(.caption).foregroundStyle(DiaryPalette.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 6)
+                        Image(systemName: "arrow.up.right").font(.caption.weight(.semibold))
+                            .foregroundStyle(theme.accent)
+                    }
+                    .frame(minHeight: 42)
+                }
+                .buttonStyle(.plain)""",
+"""                Button { showDay(moment.today) } label: {
+                    HStack(spacing: 13) {
+                        Image(systemName: moment.current != nil ? "book.fill" : (moment.next != nil ? "clock.fill" : "checkmark"))
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(theme.accent)
+                            .frame(width: 44, height: 44)
+                            .background(theme.accentContainer, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(moment.status).font(.headline.weight(.semibold))
+                            Text(moment.detail).font(.caption).foregroundStyle(DiaryPalette.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 5)
+                        Image(systemName: "arrow.up.right")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(theme.accent)
+                    }
+                    .padding(14)
+                    .background(theme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay { GlassRim(radius: 22) }
+                }
+                .buttonStyle(DiaryPress(radius: 22))""",
+"wall lesson status card")
+
+patch_swift("DiaryWall.swift",
+"""            Button { open(.assistant) } label: {
+                HStack(spacing: 14) {
+                    ParticleOrb().frame(width: 48, height: 48)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Ассистент").font(.headline.weight(.medium))
+                        Text("спроси или поручи что угодно").font(.caption).foregroundStyle(DiaryPalette.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.up").font(.headline.bold())
+                        .foregroundStyle(.black).frame(width: 37, height: 37).background(theme.accent, in: Circle())
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(theme.raised, in: Capsule())
+                .overlay { GlassRim(radius: 40) }
+            }
+            .buttonStyle(DiaryPress(radius: 40))""",
+"""            Button { open(.assistant) } label: {
+                HStack(spacing: 13) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 17, style: .continuous)
+                            .fill(LinearGradient(colors: [theme.accent, theme.accent.opacity(0.58)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .frame(width: 49, height: 49)
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 21, weight: .semibold))
+                            .foregroundStyle(.black)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Ассистент").font(.headline.weight(.semibold))
+                        Text("Помощь с учёбой и заданиями").font(.caption).foregroundStyle(DiaryPalette.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "arrow.up.right")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 38, height: 38)
+                        .background(theme.accent, in: Circle())
+                }
+                .padding(14)
+                .background(theme.surface, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
+                .overlay { GlassRim(radius: 23) }
+            }
+            .buttonStyle(DiaryPress(radius: 23))""",
+"assistant feature card")
+
+# Replace the dot-matrix weekly chart with a readable seven-day overview.
+patch_swift("DiaryWall.swift",
+"WeekDots(week: week, moment: moment)",
+"WeekOverview(week: week, moment: moment)",
+"week overview use")
+patch_swift("DiaryWall.swift",
+"""                        MatrixDisplay(text: String(tasks.count)).frame(height: 37)""",
+"""                        Text(String(tasks.count))
+                            .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(theme.accent)
+                            .frame(height: 40)""",
+"active task counter")
+
+with (ROOT / "DiaryWall.swift").open("a", encoding="utf-8") as file:
+    file.write(r"""
+
+private struct WeekOverview: View {
+    @EnvironmentObject private var theme: DiaryAppearance
+    let week: [[TimedLesson]]
+    let moment: LessonMoment
+
+    var body: some View {
+        let all = week.flatMap { $0 }
+        let finished = all.filter { $0.date < moment.today || ($0.date == moment.today && $0.end <= moment.minute) }.count
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("УЧЕБНАЯ НЕДЕЛЯ").font(.caption2.weight(.bold)).tracking(1.15)
+                    Text("Прогресс занятий").font(.headline.weight(.semibold))
+                }
+                Spacer()
+                Text("\(finished)/\(all.count)")
+                    .font(.system(size: 20, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(theme.accent)
+            }
+            HStack(spacing: 6) {
+                ForEach(week.indices, id: \.self) { index in
+                    let day = SchoolCalendar.monday(moment.today) + index
+                    let count = week[index].count
+                    let done = week[index].filter { $0.date < moment.today || ($0.date == moment.today && $0.end <= moment.minute) }.count
+                    VStack(spacing: 6) {
+                        Text(SchoolCalendar.title(day, pattern: "EE").prefix(2).uppercased())
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(DiaryPalette.secondary)
+                        Text(SchoolCalendar.title(day, pattern: "d"))
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundStyle(day == moment.today ? .black : .white)
+                            .frame(width: 29, height: 29)
+                            .background(day == moment.today ? theme.accent : theme.raised, in: Circle())
+                        GeometryReader { proxy in
+                            VStack(spacing: 2) {
+                                ForEach(0..<max(1, min(6, count)), id: \.self) { row in
+                                    Capsule().fill(row < done ? theme.accent : DiaryPalette.outline)
+                                        .frame(height: 3)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        }
+                        .frame(height: CGFloat(max(1, min(6, count))) * 5)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .diaryCard()
+        .accessibilityLabel("Неделя. Завершено \(finished) из \(all.count) уроков")
+    }
+}
+""")
+
+# Modernize the connected school profile and its settings without changing sync logic.
+school_file = ROOT / "SchoolScreen.swift"
+school = school_file.read_text(encoding="utf-8")
+start = school.index("    private func connected(_ session: SchoolSession) -> some View {")
+end = school.index("    private var remoteHomework: some View {", start)
+new_connected = r'''    private func connected(_ session: SchoolSession) -> some View {
+        VStack(alignment: .leading, spacing: 15) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("ШКОЛЬНЫЙ ПРОФИЛЬ")
+                            .font(.caption2.weight(.bold)).tracking(1.25)
+                            .foregroundStyle(DiaryPalette.secondary)
+                        Text(store.state.school.profile?.name.or(session.region.title) ?? session.region.title)
+                            .font(.title2.bold())
+                    }
+                    Spacer()
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 26))
+                        .foregroundStyle(DiaryPalette.signal)
+                }
+                if let profile = store.state.school.profile {
+                    let info = [profile.className, profile.school].filter { !$0.isEmpty }.joined(separator: " · ")
+                    if !info.isEmpty {
+                        Label(info, systemImage: "graduationcap.fill")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(DiaryPalette.secondary)
+                    }
+                }
+                HStack(spacing: 7) {
+                    Circle().fill(DiaryPalette.signal).frame(width: 7, height: 7)
+                    Text("Подключено через \(session.region.title)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(DiaryPalette.secondary)
+                }
+                HStack {
+                    if let updated = store.state.school.updated {
+                        Label(updated.formatted(date: .abbreviated, time: .shortened), systemImage: "arrow.clockwise")
+                            .font(.caption).foregroundStyle(DiaryPalette.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    Button {
+                        Task { _ = await store.sync(force: true) }
+                    } label: {
+                        Label(store.syncing ? "Обновление" : "Обновить", systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(MaterialAction(filled: true))
+                    .disabled(store.syncing)
+                }
+                Button("Выйти из аккаунта", role: .destructive) { disconnect = true }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(DiaryPalette.error)
+            }
+            .diaryCard(radius: 25, fill: DiaryPalette.container)
+
+            VStack(alignment: .leading, spacing: 15) {
+                Text("СИНХРОНИЗАЦИЯ")
+                    .font(.caption2.weight(.bold)).tracking(1.2)
+                    .foregroundStyle(DiaryPalette.secondary)
+                Toggle(isOn: Binding(get: { store.autoSync }, set: { value in
+                    store.autoSync = value
+                    if value { Task { _ = await store.sync(force: true) } }
+                })) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Автосинхронизация").font(.subheadline.weight(.semibold))
+                        Text("Обновлять школьные данные автоматически").font(.caption).foregroundStyle(DiaryPalette.secondary)
+                    }
+                }
+                .tint(DiaryPalette.signal)
+                Toggle(isOn: Binding(get: { store.notifications }, set: { value in
+                    if !value { store.notifications = false; return }
+                    Task {
+                        do {
+                            let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                            store.notifications = granted
+                            if !granted { store.schoolError = "Разрешите уведомления в настройках iOS." }
+                        } catch { store.schoolError = error.localizedDescription }
+                    }
+                })) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Уведомления об оценках").font(.subheadline.weight(.semibold))
+                        Text("Сообщать о новых результатах").font(.caption).foregroundStyle(DiaryPalette.secondary)
+                    }
+                }
+                .tint(DiaryPalette.signal)
+                Button {
+                    store.applySchool()
+                } label: {
+                    Label("Перенести данные в Дневник", systemImage: "square.and.arrow.down")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(MaterialAction(filled: true))
+                .disabled(store.state.school.updated == nil)
+            }
+            .diaryCard(radius: 25)
+
+            DiarySegments(selection: $tab, values: [(.marks, "Оценки"), (.tasks, "ДЗ"), (.lessons, "Уроки")],
+                          label: "Данные школы")
+            switch tab {
+            case .marks: MarksPanel(onlySchool: true)
+            case .tasks: remoteHomework
+            case .lessons:
+                WeekSelector(day: $day)
+                let schedule = store.schoolSchedule(day)
+                if schedule.isEmpty {
+                    EmptyRow(text: store.state.school.coveredDays.contains(day) ? "Уроков нет" : "Эта неделя отсутствует в кэше",
+                             icon: "calendar")
+                }
+                ForEach(schedule) { TimedLessonRow(lesson: $0) }
+                if !store.state.school.coveredDays.contains(day) {
+                    Button("Загрузить неделю") { Task { await store.loadWeek(day) } }.disabled(store.syncing)
+                        .buttonStyle(MaterialAction())
+                }
+            case .wall: EmptyView()
+            }
+        }
+    }
+
+'''
+school = school[:start] + new_connected + school[end:]
+# Use structured task cards while preserving the original school data and links.
+old_remote = r'''    private var remoteHomework: some View {
+        let homework = store.state.pendingHomework.sorted { $0.due < $1.due }
+        return VStack(alignment: .leading, spacing: 12) {
+            if homework.isEmpty { EmptyRow(text: "Заданий нет", icon: "checklist") }
+            ForEach(Array(homework.enumerated()), id: \.offset) { _, task in
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(task.subject).font(.headline)
+                    LessonMeta(text: SchoolCalendar.title(task.due))
+                    if !task.text.isEmpty { Text(task.text).textSelection(.enabled) }
+                    ForEach(Array(task.materials.enumerated()), id: \.offset) { _, material in
+                        Link(material.title, destination: material.url)
+                    }
+                }
+                .diaryCard()
+            }
+        }
+    }
+'''
+new_remote = r'''    private var remoteHomework: some View {
+        let homework = store.state.pendingHomework.sorted { $0.due < $1.due }
+        return VStack(alignment: .leading, spacing: 11) {
+            if homework.isEmpty { EmptyRow(text: "Заданий нет", icon: "checklist") }
+            ForEach(Array(homework.enumerated()), id: \.offset) { _, task in
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .top) {
+                        Image(systemName: "book.closed.fill")
+                            .foregroundStyle(DiaryPalette.signal)
+                            .frame(width: 36, height: 36)
+                            .background(DiaryPalette.highest, in: RoundedRectangle(cornerRadius: 12))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(task.subject).font(.headline)
+                            Text(SchoolCalendar.title(task.due)).font(.caption).foregroundStyle(DiaryPalette.secondary)
+                        }
+                        Spacer()
+                    }
+                    if !task.text.isEmpty { Text(task.text).font(.subheadline).textSelection(.enabled) }
+                    ForEach(Array(task.materials.enumerated()), id: \.offset) { _, material in
+                        Link(destination: material.url) {
+                            Label(material.title, systemImage: "paperclip")
+                                .font(.subheadline.weight(.medium))
+                        }
+                    }
+                }
+                .diaryCard(radius: 22)
+            }
+        }
+    }
+'''
+if old_remote not in school:
+    raise SystemExit("Expected school homework list not found")
+school_file.write_text(school.replace(old_remote, new_remote, 1), encoding="utf-8")
+
+# Add a native summary and clear grade rows; keep source marks and filtering intact.
+marks_file = ROOT / "Marks.swift"
+marks = marks_file.read_text(encoding="utf-8")
+old_panel = r'''        LazyVStack(alignment: .leading, spacing: 11) {
+            DiarySegments(selection: Binding(get: { sort == "date" }, set: { sort = $0 ? "date" : "subject" }),
+'''
+new_panel = r'''        LazyVStack(alignment: .leading, spacing: 12) {
+            if !visible.isEmpty {
+                let weighted = visible.compactMap { mark -> (Int, Int)? in
+                    guard let number = mark.number else { return nil }
+                    return (number, max(1, min(1000, mark.weight)))
+                }
+                let weightTotal = weighted.reduce(0) { $0 + $1.1 }
+                let mean = weightTotal > 0
+                    ? String(format: "%.2f", Double(weighted.reduce(0) { $0 + $1.0 * $1.1 }) / Double(weightTotal))
+                    : "—"
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("УСПЕВАЕМОСТЬ").font(.caption2.weight(.bold)).tracking(1.1)
+                            .foregroundStyle(DiaryPalette.secondary)
+                        Text("Средний балл").font(.subheadline.weight(.medium))
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(mean.replacingOccurrences(of: ".", with: ","))
+                            .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
+                        Text("\\(visible.count) оценок").font(.caption).foregroundStyle(DiaryPalette.secondary)
+                    }
+                }
+                .diaryCard(radius: 22, fill: theme.accentContainer)
+            }
+            DiarySegments(selection: Binding(get: { sort == "date" }, set: { sort = $0 ? "date" : "subject" }),
+'''
+if old_panel not in marks:
+    raise SystemExit("Expected MarksPanel list block not found")
+marks = marks.replace(old_panel, new_panel, 1)
+
+old_row = r'''                Button { pick(mark) } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        let prefix = subject ? SchoolCalendar.title(mark.date, pattern: "d MMM") : mark.subject
+                        Text(prefix + "  ·  " + mark.value + (mark.weight > 1 ? "  ×\(mark.weight)" : ""))
+                            .font(.subheadline)
+                        if !mark.form.isEmpty { Text(mark.form).font(.caption) }
+                        if !mark.comment.isEmpty { Text(mark.comment).font(.caption) }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).contentShape(Rectangle())
+                }
+'''
+new_row = r'''                Button { pick(mark) } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            let prefix = subject ? SchoolCalendar.title(mark.date, pattern: "d MMM") : mark.subject
+                            Text(prefix).font(.subheadline.weight(.semibold))
+                            if !mark.form.isEmpty { Text(mark.form).font(.caption).foregroundStyle(DiaryPalette.secondary) }
+                            if !mark.comment.isEmpty { Text(mark.comment).font(.caption).foregroundStyle(DiaryPalette.secondary).lineLimit(2) }
+                        }
+                        Spacer(minLength: 4)
+                        MarkBadge(mark: mark)
+                    }
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+'''
+if old_row not in marks:
+    raise SystemExit("Expected grade row block not found")
+marks = marks.replace(old_row, new_row, 1)
+marks_file.write_text(marks, encoding="utf-8")
+
+# Refine the homework editor into a native iOS sheet-like workspace.
+editors_file = ROOT / "Editors.swift"
+editors = editors_file.read_text(encoding="utf-8")
+old_body_start = r'''    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text(store.diary.subject(subject)?.name ?? "Новое задание")
+                    .font(.title2.bold()).frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: close) {
+                    Image(systemName: "xmark").frame(width: 40, height: 40)
+                        .overlay { Circle().strokeBorder(DiaryPalette.outline) }
+                }.accessibilityLabel("Закрыть")
+            }
+            ViewThatFits(in: .vertical) {
+                fields.fixedSize(horizontal: false, vertical: true)
+                ScrollView { fields }.scrollDismissesKeyboard(.interactively)
+            }
+            HStack(spacing: 9) {
+                if original != nil {
+                    Button("Удалить") { confirmingDelete = true }.buttonStyle(MaterialAction())
+                }
+                Button(action: save) { Text("Сохранить").frame(maxWidth: .infinity) }
+                    .buttonStyle(MaterialAction(filled: true))
+                    .disabled(subject == 0 || (text.clean.isEmpty && (original?.materials ?? []).isEmpty))
+            }
+        }
+        .padding(16).frame(maxWidth: 480).background(theme.raised, in: RoundedRectangle(cornerRadius: 28))
+'''
+new_body_start = r'''    var body: some View {
+        VStack(spacing: 15) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(original == nil ? "НОВОЕ ЗАДАНИЕ" : "РЕДАКТИРОВАНИЕ")
+                        .font(.caption2.weight(.bold)).tracking(1.2)
+                        .foregroundStyle(DiaryPalette.secondary)
+                    Text(store.diary.subject(subject)?.name ?? "Домашнее задание")
+                        .font(.title2.bold()).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Button(action: close) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .frame(width: 40, height: 40)
+                        .background(theme.raised, in: Circle())
+                        .overlay { Circle().strokeBorder(DiaryPalette.outline) }
+                }
+                .accessibilityLabel("Закрыть")
+            }
+            ScrollView { fields }
+                .scrollDismissesKeyboard(.interactively)
+                .frame(maxHeight: 590)
+            HStack(spacing: 9) {
+                if original != nil {
+                    Button("Удалить") { confirmingDelete = true }.buttonStyle(MaterialAction())
+                }
+                Button(action: save) { Text("Сохранить").frame(maxWidth: .infinity) }
+                    .buttonStyle(MaterialAction(filled: true))
+                    .disabled(subject == 0 || (text.clean.isEmpty && (original?.materials ?? []).isEmpty))
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: 480, maxHeight: 740)
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .shadow(color: .black.opacity(0.28), radius: 24, y: 12)
+'''
+if old_body_start not in editors:
+    raise SystemExit("Expected HomeworkEditor body block not found")
+editors = editors.replace(old_body_start, new_body_start, 1)
+
+start = editors.index("    private var fields: some View {", editors.index("struct HomeworkEditor"))
+end = editors.index("    private var dateStrip: some View {", start)
+new_fields = r'''    private var fields: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 10) {
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(done ? DiaryPalette.signal : DiaryPalette.secondary)
+                Text(done ? "Задание выполнено" : "Задание в работе")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Toggle("", isOn: $done).labelsHidden().tint(theme.accent)
+            }
+            .padding(13)
+            .background(theme.accentContainer.opacity(0.72), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 10) {
+                caption("Предмет")
+                if store.diary.subjects.isEmpty {
+                    Button("Добавить предмет") { showSubjects = true }.buttonStyle(MaterialAction())
+                } else {
+                    ScrollViewReader { reader in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 7) {
+                                ForEach(store.diary.subjects) { item in
+                                    Button(item.name) { subject = item.id }
+                                        .buttonStyle(MaterialAction(filled: subject == item.id)).id(item.id)
+                                }
+                            }
+                        }
+                        .onAppear { reader.scrollTo(subject, anchor: .center) }
+                    }
+                }
+            }
+            .diaryCard(radius: 20)
+
+            VStack(alignment: .leading, spacing: 9) {
+                caption("Что задали")
+                TextField("Опиши домашнее задание…", text: $text, axis: .vertical)
+                    .font(.body)
+                    .lineLimit(4...8)
+                    .padding(13)
+                    .background(theme.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(DiaryPalette.outline) }
+            }
+            .diaryCard(radius: 20)
+
+            VStack(alignment: .leading, spacing: 11) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        caption("Срок выполнения")
+                        Text(diaryDue(SchoolCalendar.day(date) - SchoolCalendar.day()))
+                            .font(.headline)
+                    }
+                    Spacer()
+                    Button { showCalendar = true } label: {
+                        Label("Календарь", systemImage: "calendar")
+                    }
+                    .buttonStyle(MaterialAction())
+                }
+                Button("К следующему уроку") {
+                    date = SchoolCalendar.date(store.diary.homeworkDue(for: subject))
+                }
+                .buttonStyle(MaterialAction(filled: true))
+                .disabled(subject == 0)
+                dateStrip
+            }
+            .diaryCard(radius: 20)
+
+            VStack(alignment: .leading, spacing: 10) {
+                caption("Важность")
+                DiarySegments(selection: $priority,
+                              values: [(0, "Не горит"), (1, "Обычно"), (2, "Срочно")],
+                              label: "Важность")
+            }
+            .diaryCard(radius: 20)
+
+            if let materials = original?.materials, !materials.isEmpty {
+                VStack(alignment: .leading, spacing: 9) {
+                    caption("Материалы")
+                    ForEach(Array(materials.enumerated()), id: \.offset) { _, material in
+                        Link(destination: material.url) {
+                            Label(material.title, systemImage: "paperclip")
+                                .font(.subheadline.weight(.medium))
+                        }
+                    }
+                }
+                .diaryCard(radius: 20)
+            }
+
+            if original != nil {
+                Button {
+                    let subjectName = store.diary.subject(subject)?.name ?? "предмет"
+                    let taskText = text.clean.isEmpty ? "описание пока не заполнено" : text.clean
+                    let prompt = "Помоги разобраться с домашним заданием по предмету \(subjectName). Срок: \(SchoolCalendar.title(SchoolCalendar.day(date))). Задание: \(taskText)"
+                    askAssistant(prompt)
+                } label: {
+                    Label("Обсудить с ассистентом", systemImage: "sparkles")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(MaterialAction())
+            }
+        }
+    }
+
+'''
+editors = editors[:start] + new_fields + editors[end:]
+editors_file.write_text(editors, encoding="utf-8")
+
+print("Native iOS redesign applied: school profile, grade summary, dashboard, status, assistant and homework editor.")
+
 print("Dnevnik UI redesign, storyboard fix, and IPA packaging fix applied.")
