@@ -27,6 +27,14 @@ jobs:
           test -d unpacked/DnevnikDropsNext/Dnevnik.xcodeproj
           cp -R unpacked/DnevnikDropsNext/. .
 
+      - name: Upload source files for UI inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dnevnik-UI-source-inspection
+          path: Dnevnik/*.swift
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Apply redesigned interface and storyboard fix
         run: python3 ci/redesign.py
 
