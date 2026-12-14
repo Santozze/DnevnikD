@@ -7,8 +7,8 @@ enum DiaryPalette {
     static let highest = Color(white: 0.21)
     static let outline = Color.white.opacity(0.21)
     static let primary = Color.white
-    static let secondary = Color(white: 0.76)
-    static let signal = Color.white
+    static let secondary = Color(red: 0.79, green: 0.78, blue: 0.87)
+    static let signal = Color(red: 0.53, green: 0.95, blue: 0.75)
     static let warning = Color(red: 1, green: 0.85, blue: 0.64)
     static let error = Color(red: 1, green: 0.60, blue: 0.60)
 }
@@ -159,7 +159,7 @@ private struct DiaryCard: ViewModifier {
     let fill: Color?
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        content.frame(maxWidth: .infinity, alignment: .leading).padding(15)
+        content.frame(maxWidth: .infinity, alignment: .leading).padding(13)
             .background {
                 if let fill { shape.fill(fill) }
                 else { DiaryPanel(shape: shape) }

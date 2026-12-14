@@ -5,8 +5,8 @@ struct MarkBadge: View {
 
     private var color: Color {
         switch mark.number {
-        case 5: return DiaryPalette.signal
-        case 4: return DiaryPalette.primary
+        case 5: return Color(red: 0.53, green: 0.95, blue: 0.75)
+        case 4: return Color(red: 0.8, green: 0.72, blue: 1)
         case 3: return DiaryPalette.warning
         case 1, 2: return DiaryPalette.error
         default: return DiaryPalette.secondary
@@ -66,15 +66,15 @@ struct MarksPanel: View {
                     : "—"
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("УСПЕВАЕМОСТЬ").font(.caption2.weight(.bold)).tracking(1.1)
+                        Text("ИТОГИ ПЕРИОДА").font(.caption2.weight(.bold)).tracking(1.1)
                             .foregroundStyle(DiaryPalette.secondary)
                         Text("Средний балл").font(.subheadline.weight(.medium))
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 3) {
                         Text(mean.replacingOccurrences(of: ".", with: ","))
-                            .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
-                        Text("\\(visible.count) оценок").font(.caption).foregroundStyle(DiaryPalette.secondary)
+                            .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                        Text("\(visible.count) " + diaryPlural(visible.count, "оценка", "оценки", "оценок")).font(.caption).foregroundStyle(DiaryPalette.secondary)
                     }
                 }
                 .diaryCard(radius: 22, fill: theme.accentContainer)

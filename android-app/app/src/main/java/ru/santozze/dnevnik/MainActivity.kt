@@ -1,6 +1,13 @@
 package ru.santozze.dnevnik
 
 import android.os.Bundle
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -77,13 +84,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val Night = Color(0xFF111119)
+private val Night = Color(0xFF131123)
 private val Muted = Color(0xFFC8C6D9)
 private val Blue = Color(0xFFA8C9FF)
 private val Glass = androidx.compose.runtime.compositionLocalOf { false }
-private val Panel: Color @Composable get() = if (Glass.current) Color(0xFF202A41) else Color(0xFF252432)
-private val Raised: Color @Composable get() = if (Glass.current) Color(0xFF354D68) else Color(0xFF393647)
-private val Mint: Color @Composable get() = if (Glass.current) Color(0xFFA0F2F1) else Color(0xFFD0BCFF)
+private val Panel: Color @Composable get() = if (Glass.current) Color(0xFF202A41) else Color(0xFF252239)
+private val Raised: Color @Composable get() = if (Glass.current) Color(0xFF354D68) else Color(0xFF403454)
+private val Mint: Color @Composable get() = if (Glass.current) Color(0xFFA0F2F1) else Color(0xFFFFB47E)
 private val Tile: Color @Composable get() = if (Glass.current) Color(0x773D5270) else Panel
 private val rim: BorderStroke? @Composable get() = if (Glass.current)
     BorderStroke(1.dp, Brush.linearGradient(listOf(Color(0x88FFFFFF), Color(0x08FFFFFF), Color(0x4478ECEE))))
@@ -96,12 +103,60 @@ class MainActivity : ComponentActivity() {
         setContent {
             var glass by remember { mutableStateOf(prefs.getBoolean("glass", false)) }
             androidx.compose.runtime.CompositionLocalProvider(Glass provides glass) {
-                DnevnikTheme {
-                    DnevnikApp { enabled ->
-                        glass = enabled
-                        prefs.edit().putBoolean("glass", enabled).apply()
+                EsyDTheme {
+                    Box(Modifier.fillMaxSize()) {
+                        EsyDApp { enabled ->
+                            glass = enabled
+                            prefs.edit().putBoolean("glass", enabled).apply()
+                        }
+                        if (savedInstanceState == null) EsyDIntro()
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EsyDIntro() {
+    val progress = remember { androidx.compose.animation.core.Animatable(0f) }
+    var finished by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            progress.animateTo(1f, androidx.compose.animation.core.tween(580))
+        }
+        finished = true
+    }
+    if (!finished) Box(Modifier.fillMaxSize().graphicsLayer {
+        alpha = ((1f - progress.value) * 5).coerceIn(0f, 1f)
+    }.background(Night).clickable { finished = true }, contentAlignment = Alignment.Center) {
+        Text("EsyD", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.graphicsLayer {
+                translationX = 40.dp.toPx()
+                alpha = progress.value
+            })
+        Image(painterResource(R.drawable.esyd), null, Modifier.size(87.dp).graphicsLayer {
+            translationX = -55.dp.toPx() * progress.value
+            rotationZ = -8f * (1f - progress.value)
+        })
+    }
+}
+
+@Composable
+private fun WeekStrip(selected: Int, onDay: (Int) -> Unit) {
+    val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        (1..7).forEach { day ->
+            val date = monday.plusDays(day.toLong() - 1)
+            val chosen = day == selected
+            val color = if (chosen) Night else Color.White
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                .background(if (chosen) Mint else Color.Transparent)
+                .clickable { onDay(day) }.padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(date.format(DateTimeFormatter.ofPattern("EE", Locale("ru"))).uppercase(),
+                    fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color)
+                Text(date.dayOfMonth.toString(), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = color)
             }
         }
     }
@@ -161,7 +216,7 @@ private fun refreshScheduleWidget(context: android.content.Context) {
 }
 
 @Composable
-private fun DnevnikTheme(content: @Composable () -> Unit) {
+private fun EsyDTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Mint,
@@ -181,7 +236,7 @@ private fun DnevnikTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun DnevnikApp(setGlass: (Boolean) -> Unit) {
+private fun EsyDApp(setGlass: (Boolean) -> Unit) {
     val context = LocalContext.current
     val repository = remember(context) { DiaryRepository(context) }
     val scheduleRepository = remember(context) { ScheduleRepository(context) }
@@ -247,6 +302,7 @@ private fun DnevnikApp(setGlass: (Boolean) -> Unit) {
     var showGradeEditor by remember { mutableStateOf(false) }
     var editingGrade by remember { mutableStateOf<GradeRecord?>(null) }
     var showAssistant by remember { mutableStateOf(false) }
+    var selectedDay by remember { mutableStateOf(LocalDate.now().dayOfWeek.value) }
 
     fun openTask(task: HomeworkItem?) {
         editingTask = task
@@ -288,7 +344,7 @@ private fun DnevnikApp(setGlass: (Boolean) -> Unit) {
 
     Scaffold(
         modifier = Modifier.background(Brush.linearGradient(
-            if (Glass.current) listOf(Color(0xFF395879), Color(0xFF121C32), Color(0xFF403566), Color(0xFF132D39))
+            if (Glass.current) listOf(Color(0xFF373065), Color(0xFF121C32), Color(0xFF403566), Color(0xFF132D39))
             else listOf(Night, Night)
         )),
         containerColor = Color.Transparent,
@@ -297,7 +353,7 @@ private fun DnevnikApp(setGlass: (Boolean) -> Unit) {
                 onClick = {
                     when (selectedTab) {
                         AppTab.GRADES -> openGrade(null)
-                        AppTab.LESSONS -> openLesson(null, LocalDate.now().dayOfWeek.value)
+                        AppTab.LESSONS -> openLesson(null, selectedDay)
                         else -> openTask(null)
                     }
                 },
@@ -306,7 +362,7 @@ private fun DnevnikApp(setGlass: (Boolean) -> Unit) {
             ) { Text("+", fontSize = 28.sp, fontWeight = FontWeight.Bold) }
         },
         bottomBar = {
-            NavigationBar(modifier = Modifier.padding(horizontal = 10.dp).clip(RoundedCornerShape(32.dp)),
+            NavigationBar(modifier = Modifier.padding(horizontal = 10.dp).clip(RoundedCornerShape(22.dp)),
                 containerColor = if (Glass.current) Panel.copy(alpha = 0.72f) else Panel, contentColor = Color.White) {
                 AppTab.values().forEach { tab ->
                     NavigationBarItem(
@@ -329,6 +385,9 @@ private fun DnevnikApp(setGlass: (Boolean) -> Unit) {
                 onOpenTask = ::openTask,
                 onEditGrade = ::openGrade,
                 onOpenSettings = { showSettings = true },
+                onDay = { selectedDay = it; selectedTab = AppTab.LESSONS },
+                onTasks = { selectedTab = AppTab.HOMEWORK },
+                onGrades = { selectedTab = AppTab.GRADES },
                 onOpenAssistant = { showAssistant = true },
                 modifier = Modifier.padding(inset)
             )
@@ -353,6 +412,7 @@ private fun DnevnikApp(setGlass: (Boolean) -> Unit) {
                 lessons = lessons,
                 onEditLesson = ::openLesson,
                 onCopyPreviousDay = ::copyPreviousDay,
+                selectedDay = selectedDay, onDay = { selectedDay = it },
                 modifier = Modifier.padding(inset)
             )
             AppTab.GRADES -> GradesScreen(
@@ -373,7 +433,7 @@ private fun DnevnikApp(setGlass: (Boolean) -> Unit) {
         AlertDialog(
             onDismissRequest = { showSettings = false },
             containerColor = Panel,
-            title = { Text("Настройки Dnevnik", fontWeight = FontWeight.Bold) },
+            title = { Text("Настройки EsyD", fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
@@ -395,7 +455,7 @@ private fun DnevnikApp(setGlass: (Boolean) -> Unit) {
                         fontSize = 12.sp
                     )
                     TextButton(onClick = {
-                        exportBackup.launch("Dnevnik-backup-${LocalDate.now()}.json")
+                        exportBackup.launch("EsyD-backup-${LocalDate.now()}.json")
                     }) { Text("Экспортировать резервную копию") }
                     TextButton(onClick = {
                         importBackup.launch(arrayOf("application/json", "text/plain"))
@@ -538,7 +598,7 @@ private fun ScreenColumn(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp).padding(bottom = 78.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content
     )
 }
@@ -552,6 +612,9 @@ private fun HomeScreen(
     onOpenTask: (HomeworkItem?) -> Unit,
     onEditGrade: (GradeRecord) -> Unit,
     onOpenSettings: () -> Unit,
+    onDay: (Int) -> Unit,
+    onTasks: () -> Unit,
+    onGrades: () -> Unit,
     onOpenAssistant: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -564,44 +627,62 @@ private fun HomeScreen(
         }
     }
     val today = now.toLocalDate()
-    val overdue = active.count { runCatching { LocalDate.parse(it.due).isBefore(today) }.getOrDefault(false) }
-    val tomorrow = active.count { runCatching { LocalDate.parse(it.due) == today.plusDays(1) }.getOrDefault(false) }
     val upcoming = ScheduleRules.upcoming(lessons, now)
+    val current = ScheduleRules.forWeekday(lessons, today.dayOfWeek.value).firstOrNull {
+        val minute = now.hour * 60 + now.minute
+        minute >= (ScheduleRules.parseTime(it.start) ?: 1440) && minute < (ScheduleRules.parseTime(it.end) ?: 0)
+    }
     ScreenColumn(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text(
-                    LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru")))
-                        .replaceFirstChar { it.uppercase(Locale("ru")) },
-                    color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp
-                )
-                Text("Сегодня", fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.weight(1f)) {
+                Text("EsyD", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+                Text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru")))
+                    .replaceFirstChar { it.uppercase(Locale("ru")) }, color = Muted, fontSize = 13.sp)
             }
-            Spacer(Modifier.weight(1f))
-            androidx.compose.material3.IconButton(onClick = onOpenSettings) {
-                Text("⚙", fontSize = 21.sp)
+            androidx.compose.material3.IconButton(onClick = onOpenSettings,
+                modifier = Modifier.clip(CircleShape).background(Raised).semantics { contentDescription = "Настройки EsyD" }) {
+                Text("⚙", fontSize = 23.sp)
             }
         }
-
-        LessonStatusCard(upcoming)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SummaryTile("Осталось", active.size.toString(), Modifier.weight(1f))
-            SummaryTile("На завтра", tomorrow.toString(), Modifier.weight(1f))
-            SummaryTile("Просрочено", overdue.toString(), Modifier.weight(1f))
+        WeekStrip(today.dayOfWeek.value, onDay)
+        LessonStatusCard(upcoming, current) { onDay(current?.weekday ?: upcoming?.lesson?.weekday ?: today.dayOfWeek.value) }
+        Row(Modifier.fillMaxWidth().clickable(onClick = onTasks).padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Задания", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Все  ·  " + active.size + "   ›", color = Mint, fontWeight = FontWeight.Bold)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            SectionTitle("Ближайшие задания", active.size.toString())
-            if (active.isEmpty()) {
-                TextButton(onClick = { onOpenTask(null) }) { Text("＋  Добавить задание") }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Tile)) {
+            if (active.isEmpty()) TextButton(onClick = { onOpenTask(null) }, modifier = Modifier.fillMaxWidth()) {
+                Text("＋  Добавить задание")
             }
-            active.take(3).forEach { task -> HomeworkListCard(task) { onOpenTask(task) } }
+            active.take(3).forEachIndexed { index, task ->
+                if (index > 0) Divider(color = Muted.copy(alpha = 0.16f))
+                Row(Modifier.fillMaxWidth().clickable { onOpenTask(task) }.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(if (task.due < today.toString()) Color(0xFFFF908C) else Mint))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(task.subject, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(task.details.ifBlank { "Материалы" }, color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(runCatching { LocalDate.parse(task.due).format(DateTimeFormatter.ofPattern("d MMM", Locale("ru"))) }.getOrDefault("—"),
+                        color = Mint, fontSize = 12.sp)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Tile)
+            .clickable(onClick = onGrades).padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("Оценки", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            grades.sortedByDescending { it.date }.take(3).forEach { mark ->
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF9DF1CE))
+                    .clickable { onEditGrade(mark) }.semantics { contentDescription = mark.subject }, contentAlignment = Alignment.Center) {
+                    Text(mark.value, color = Night, fontWeight = FontWeight.Bold, maxLines = 1, fontSize = 14.sp)
+                }
+            }
+            Text("›", fontSize = 21.sp)
         }
         TextButton(onClick = onOpenAssistant) { Text("✦  Ассистент") }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionTitle("Последние оценки", "${grades.size} ЗАПИСЕЙ")
-            if (grades.isEmpty()) EmptyStateCard("Оценок пока нет", "Добавь первую оценку через кнопку «+» в разделе оценок.", "chart.bar")
-            grades.sortedByDescending { it.date }.take(2).forEach { GradeCard(it) { onEditGrade(it) } }
-        }
     }
 }
 
@@ -630,7 +711,7 @@ private fun GradeCard(item: GradeRecord, onClick: () -> Unit = {}) {
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(16.dp))
                     .background(Mint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center
-            ) { Text(item.value, color = Mint, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp) }
+            ) { Text(item.value, color = Color(0xFF9DF1CE), fontWeight = FontWeight.ExtraBold, fontSize = 22.sp) }
         }
     }
 }
@@ -686,14 +767,14 @@ private fun HomeworkScreen(
     ScreenColumn(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text("ЗАДАНИЯ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Text("Домашка", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("EsyD  /  02", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("Задания", fontSize = 30.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.weight(1f))
             Text("${visible.size}", color = Mint, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         }
         Text("${tasks.count { !it.done }} осталось выполнить · ${trash.size} в корзине", color = Muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf("Активные", "Все", "Готово", "Корзина").forEach { option ->
                 FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option, fontSize = 11.sp) })
             }
@@ -797,30 +878,13 @@ private fun LessonsScreen(
     lessons: List<Lesson>,
     onEditLesson: (Lesson?, Int) -> Unit,
     onCopyPreviousDay: (Int) -> Unit,
+    selectedDay: Int, onDay: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedDay by remember { mutableStateOf(LocalDate.now().dayOfWeek.value) }
-    val dayNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
     val dayLessons = ScheduleRules.forWeekday(lessons, selectedDay)
     ScreenColumn(modifier) {
-        Text("РАСПИСАНИЕ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text("Уроки", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text("Локальное расписание · ${lessons.size} уроков", color = Muted, fontSize = 12.sp)
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            maxItemsInEachRow = 4
-        ) {
-            dayNames.forEachIndexed { index, label ->
-                val day = index + 1
-                FilterChip(
-                    selected = selectedDay == day,
-                    onClick = { selectedDay = day },
-                    label = { Text(label) }
-                )
-            }
-        }
+        Text("Расписание", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        WeekStrip(selectedDay, onDay)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -873,8 +937,8 @@ private fun GradesScreen(
     val required = GradeMath.requiredBestMarks(grades, target, scale)
     val ordered = if (grouping == "По датам") grades.sortedByDescending { it.date } else grades.sortedWith(compareBy<GradeRecord> { it.subject.lowercase(Locale("ru")) }.thenByDescending { it.date })
     ScreenColumn(modifier) {
-        Text("ОЦЕНКИ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text("Успеваемость", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("EsyD  /  04", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("Оценки", fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SummaryTile("Записей", grades.size.toString(), Modifier.weight(1f))
             SummaryTile("Средний балл", scale.formatAverage(average), Modifier.weight(1f))
@@ -938,25 +1002,29 @@ private fun GradesScreen(
 
 
 @Composable
-private fun LessonStatusCard(upcoming: ru.santozze.dnevnik.data.UpcomingLesson?) {
-    val lesson = upcoming?.lesson
+private fun LessonStatusCard(upcoming: ru.santozze.dnevnik.data.UpcomingLesson?, current: Lesson?, onClick: () -> Unit) {
+    val lesson = current ?: upcoming?.lesson
     val glass = Glass.current
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
-            .background(Brush.linearGradient(if (glass) listOf(Color(0x9938778B), Color(0x663B406B))
-                else listOf(Color(0xFF493975), Color(0xFF372D56))))
-            .then(if (glass) Modifier.border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(32.dp)) else Modifier)
-            .padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(upcoming?.let { ScheduleRules.dateLabel(it.daysUntil) } ?: "Расписание",
-            color = Mint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(lesson?.subject ?: "Добавь первый урок", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        if (lesson != null) {
-            Text(listOfNotNull(lesson.start + " – " + lesson.end,
-                lesson.room.takeIf { it.isNotBlank() }?.let { "каб. $it" }).joinToString("   ·   "))
-            upcoming?.following?.let { Text("Далее   ${it.start}   ${it.subject}", color = Muted) }
-        } else Text("Открой «Уроки» и нажми +", color = Muted)
+    val ink = if (glass) Color.White else Night
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+        .background(Brush.linearGradient(if (glass) listOf(Color(0x99446784), Color(0x77564980))
+            else listOf(Color(0xFFFFD8AB), Color(0xFFFFB47E))))
+        .clickable(onClick = onClick).padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (current != null) "Идёт урок" else upcoming?.let { ScheduleRules.dateLabel(it.daysUntil) } ?: "Сегодня уроков нет",
+                color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(lesson?.subject ?: "Расписание", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(lesson?.let { it.start + " – " + it.end + if (it.room.isBlank()) "" else " · каб. " + it.room } ?: "Открыть уроки  ↗", color = ink, fontSize = 14.sp)
+        }
+        Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
+            listOf(Color(0xFF70E4B8), Color(0xFFB88CFF), Color(0xFFFFF3DF)).forEachIndexed { i, color ->
+                Box(Modifier.graphicsLayer { translationX = ((i-1)*8).dp.toPx() }.rotate((i-1)*17f - 4f)
+                    .width(48.dp).height(60.dp).clip(RoundedCornerShape(10.dp)).background(color),
+                    contentAlignment = Alignment.Center) {
+                    if (i == 2) Text("✓", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Night)
+                }
+            }
+        }
     }
 }
 

@@ -35,7 +35,7 @@ class NextLessonsWidget : GlanceAppWidget() {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(ColorProvider(Color(0xFF202522)))
+                    .background(ColorProvider(Color(0xFF211F34)))
                     .cornerRadius(24.dp)
                     .padding(14.dp)
                     .clickable(actionStartActivity<MainActivity>()),
@@ -45,7 +45,7 @@ class NextLessonsWidget : GlanceAppWidget() {
                 if (upcoming == null) {
                     Text(
                         text = "РАСПИСАНИЕ",
-                        style = TextStyle(color = ColorProvider(Color(0xFF9BDCCB)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        style = TextStyle(color = ColorProvider(Color(0xFFFFB47E)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     )
                     Spacer(modifier = GlanceModifier.height(9.dp))
                     Text(
@@ -53,7 +53,7 @@ class NextLessonsWidget : GlanceAppWidget() {
                         style = TextStyle(color = ColorProvider(Color.White), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     )
                     Text(
-                        text = "Открой Dnevnik и подключи школьное расписание",
+                        text = "Добавь уроки в EsyD",
                         style = TextStyle(color = ColorProvider(Color(0xFFB5BDB8)), fontSize = 12.sp)
                     )
                 } else {
@@ -61,7 +61,7 @@ class NextLessonsWidget : GlanceAppWidget() {
                     Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
                         Text(
                             text = "ДАЛЕЕ · ${lesson.number}",
-                            style = TextStyle(color = ColorProvider(Color(0xFF9BDCCB)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            style = TextStyle(color = ColorProvider(Color(0xFFFFB47E)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         )
                         Spacer(modifier = GlanceModifier.defaultWeight())
                         Text(

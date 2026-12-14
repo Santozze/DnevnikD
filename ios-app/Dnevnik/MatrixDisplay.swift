@@ -56,48 +56,50 @@ struct MatrixDisplay: View, Animatable {
     }
 }
 
-struct DiaryLaunch: View {
-    @Environment(\.diaryQuietMotion) private var reduceMotion
-    @State private var dispersal: CGFloat = 0
+struct PaperStack: View {
+    let unfolded: Bool
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
-            LaunchParticles(progress: dispersal)
-                .opacity(reduceMotion ? 0 : 1)
-            Image("LaunchMark")
-                .resizable().scaledToFit().frame(width: 104, height: 104)
-                .scaleEffect(1 - 0.10 * dispersal)
-                .opacity(1 - 0.85 * Double(dispersal))
-        }
-        .accessibilityHidden(true)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeIn(duration: 0.52).delay(0.15)) { dispersal = 1 }
+            ForEach(0..<3, id: \.self) { i in
+                let color = [Color(red: 0.41, green: 0.87, blue: 0.69),
+                             Color(red: 0.69, green: 0.55, blue: 0.99), Color(red: 1, green: 0.97, blue: 0.87)][i]
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(color)
+                        .shadow(color: .black.opacity(0.13), radius: 3, y: 3)
+                    if i == 2 {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Image(systemName: "checkmark.circle.fill").font(.title3)
+                            Capsule().frame(width: 32, height: 3)
+                            Capsule().frame(width: 21, height: 3).opacity(0.5)
+                        }.foregroundStyle(Color(red: 0.12, green: 0.1, blue: 0.22))
+                    }
+                }
+                .frame(width: 52, height: 63)
+                .rotationEffect(.degrees(unfolded ? Double(i - 1) * 17 - 4 : 0))
+                .offset(x: unfolded ? CGFloat(i - 1) * 8 : 0, y: unfolded ? CGFloat(1 - i) * 3 : 0)
+            }
         }
     }
 }
 
-private struct LaunchParticles: View, Animatable {
-    var progress: CGFloat
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
+struct DiaryLaunch: View {
+    @Environment(\.diaryQuietMotion) private var quiet
+    @State private var reveal = false
     var body: some View {
-        Canvas { ctx, size in
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            for i in 0..<76 {
-                let t = CGFloat(i)
-                let angle = t * 2.39996
-                let dist = (36 + CGFloat(i % 11) * 15) * (0.25 + 2.6 * progress)
-                let radius = 0.8 + CGFloat(i % 4) * 0.35
-                let x = center.x + cos(angle) * dist
-                let y = center.y + sin(angle) * dist - progress * size.height * 0.18
-                let fade = sin(Double(progress) * .pi)
-                ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: radius, height: radius)),
-                         with: .color(.white.opacity(max(0, fade) * 0.9)))
-            }
+        ZStack {
+            Color(red: 0.0745, green: 0.0667, blue: 0.1373).ignoresSafeArea()
+            Image("LaunchMark").resizable().frame(width: 96, height: 96)
+                .clipShape(RoundedRectangle(cornerRadius: 22))
+                .rotationEffect(.degrees(reveal ? 0 : -8))
+                .offset(x: reveal ? -61 : 0).scaleEffect(reveal ? 0.88 : 1)
+            Text("EsyD").font(.system(size: 39, weight: .bold, design: .rounded))
+                .tracking(-1).foregroundStyle(.white)
+                .mask(alignment: .leading) { Rectangle().frame(width: reveal ? 125 : 0) }
+                .offset(x: reveal ? 40 : 24)
         }
+        .onAppear {
+            if !quiet { withAnimation(.spring(response: 0.44, dampingFraction: 0.79)) { reveal = true } }
+        }.accessibilityHidden(true)
     }
 }
 

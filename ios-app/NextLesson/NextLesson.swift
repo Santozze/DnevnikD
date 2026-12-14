@@ -34,8 +34,8 @@ private struct NextLessonProvider: TimelineProvider {
 private struct NextLessonCard: View {
     @Environment(\.widgetFamily) private var family
     var entry: NextLessonEntry
-    private let surface = Color(red: 0.075, green: 0.078, blue: 0.085)
-    private let signal = Color(red: 0.78, green: 0.97, blue: 0.58)
+    private let surface = Color(red: 0.09, green: 0.08, blue: 0.16)
+    private let signal = Color(red: 1, green: 0.71, blue: 0.5)
 
     var body: some View {
         if #available(iOSApplicationExtension 17.0, *) {
@@ -68,7 +68,7 @@ private struct NextLessonCard: View {
                 }
             } else {
                 Text("Нет уроков").font(.headline)
-                Text("Открыть дневник").font(.caption2).foregroundStyle(.white.opacity(0.65))
+                Text("Открыть EsyD").font(.caption2).foregroundStyle(.white.opacity(0.65))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -82,7 +82,7 @@ private struct NextLessonCard: View {
 struct NextLessonWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "NextLesson", provider: NextLessonProvider()) { entry in NextLessonCard(entry: entry) }
-            .configurationDisplayName("Следующий урок")
+            .configurationDisplayName("EsyD · Следующий урок")
             .description("Текущий или ближайший урок и его кабинет.")
             .supportedFamilies([.systemSmall, .systemMedium])
     }

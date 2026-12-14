@@ -163,7 +163,7 @@ struct SchoolScreen: View {
                 Button {
                     store.applySchool()
                 } label: {
-                    Label("Перенести данные в Дневник", systemImage: "square.and.arrow.down")
+                    Label("Перенести данные в EsyD", systemImage: "square.and.arrow.down")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(MaterialAction(filled: true))

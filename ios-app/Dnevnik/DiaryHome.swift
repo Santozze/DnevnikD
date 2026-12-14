@@ -17,7 +17,7 @@ enum DiaryTab: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .wall: return "Дневник"
+        case .wall: return "EsyD"
         case .tasks: return "Домашка"
         default: return rawValue
         }
@@ -60,7 +60,7 @@ struct DiaryHome: View {
     @Environment(\.diaryQuietMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var navigationIndicator
-    @ScaledMetric(relativeTo: .largeTitle) private var displaySize = 36.0
+    @ScaledMetric(relativeTo: .largeTitle) private var displaySize = 29.0
 
     var body: some View {
         TimelineView(.periodic(from: Calendar.current.dateInterval(of: .minute, for: .now)?.start ?? .now, by: 60)) { context in
@@ -68,11 +68,11 @@ struct DiaryHome: View {
             let moment = LessonMoment(date: context.date, lessons: store.schedule(today))
             ZStack {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 15) {
-                        if tab != .wall { heading }
+                    VStack(alignment: .leading, spacing: 8) {
+                        if tab == .wall { masthead(today) } else { heading }
                         switch tab {
                         case .wall:
-                            if !launching {
+                            Group {
                                 DiaryWall(moment: moment, open: { sheet = $0 }, openHomework: editHomework,
                                           select: selectTab, showDay: goToDay)
                             }
@@ -82,18 +82,19 @@ struct DiaryHome: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 62)
-                    .padding(.bottom, 86)
+                    .padding(.top, 6)
+                    .padding(.bottom, 12)
                     .frame(maxWidth: 650)
                     .frame(maxWidth: .infinity)
                 }
                 .environment(\.diaryQuietMotion, reduceMotion || sheet != nil)
                 .id(tab)
                 .transition(reduceMotion ? .identity : .opacity)
-                VStack {
-                    statusMenu(moment)
-                    Spacer()
-                    tabs
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if tab != .wall { statusMenu(moment).padding(.bottom, 6).background(.thinMaterial) }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    tabs.padding(.top, 6).background(theme.background)
                 }
             }
         }
@@ -126,10 +127,10 @@ struct DiaryHome: View {
             }.allowsHitTesting(editingHomework)
         }
         .overlay {
-            if launching { DiaryLaunch().transition(.opacity).allowsHitTesting(false) }
+            if launching && !reduceMotion { DiaryLaunch().transition(.opacity).allowsHitTesting(false) }
         }
         .task {
-            do { try await Task.sleep(nanoseconds: reduceMotion ? 1 : 680_000_000) } catch { return }
+            do { try await Task.sleep(nanoseconds: reduceMotion ? 1 : 560_000_000) } catch { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { launching = false }
         }
         .tint(theme.accent)
@@ -142,9 +143,29 @@ struct DiaryHome: View {
             }
         }
         .onChange(of: store.openSchool) { _ in presentShortcut() }
-        .alert("Дневник", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
+        .alert("EsyD", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button("Закрыть", role: .cancel) { store.error = nil }
         } message: { Text(store.error ?? "") }
+    }
+
+    private func masthead(_ day: Int) -> some View {
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("EsyD").font(.system(size: 29, weight: .heavy, design: .rounded)).tracking(-1)
+                Text(SchoolCalendar.title(day, pattern: "EEEE, d MMMM").capitalizedFirst)
+                    .font(.caption.weight(.medium)).foregroundStyle(DiaryPalette.secondary)
+            }
+            Spacer(minLength: 0)
+            Button { sheet = .appearance } label: {
+                Image(systemName: "paintpalette").frame(width: 44, height: 44)
+            }.accessibilityLabel("Оформление")
+            Menu {
+                commonMenu
+            } label: {
+                Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
+                    .background(theme.raised, in: Circle())
+            }.accessibilityLabel("Меню EsyD")
+        }.foregroundStyle(.white)
     }
 
     private func statusMenu(_ moment: LessonMoment) -> some View {
@@ -307,7 +328,7 @@ struct DiaryHome: View {
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .background {
                                 if selected {
-                                    Capsule().fill(theme.accent).matchedGeometryEffect(id: "tab", in: navigationIndicator)
+                                    RoundedRectangle(cornerRadius: 17).fill(theme.accent).matchedGeometryEffect(id: "tab", in: navigationIndicator)
                                 }
                             }.contentShape(Capsule())
                     }
@@ -316,8 +337,8 @@ struct DiaryHome: View {
                 }
                 if theme.settings.integratedAdd { addButton }
             }
-            .padding(6).background { DiaryPanel(shape: Capsule()) }
-            .overlay { Capsule().strokeBorder(DiaryPalette.outline, lineWidth: 1) }
+            .padding(4).background { DiaryPanel(shape: RoundedRectangle(cornerRadius: 21)) }
+            .overlay { RoundedRectangle(cornerRadius: 21).strokeBorder(DiaryPalette.outline, lineWidth: 0.5) }
             if !theme.settings.integratedAdd { addButton }
         }
         .padding(.horizontal, 14).padding(.bottom, 4)
@@ -370,13 +391,13 @@ struct DiaryHome: View {
         return LazyVStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("ТЕКУЩИЕ ЗАДАНИЯ").font(.caption2.weight(.bold)).tracking(1.2)
+                    Text("НУЖНО СДЕЛАТЬ").font(.caption2.weight(.bold)).tracking(1.2)
                         .foregroundStyle(DiaryPalette.secondary)
                     Text("\(activeCount) активных").font(.title3.bold())
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text("ПРОСРОЧЕНО").font(.caption2.weight(.bold)).tracking(1.0)
+                    Text("СРОК ПРОШЁЛ").font(.caption2.weight(.bold)).tracking(1.0)
                         .foregroundStyle(DiaryPalette.secondary)
                     Text(String(overdueCount))
                         .font(.system(size: 23, weight: .bold, design: .rounded).monospacedDigit())
@@ -472,7 +493,7 @@ struct DiaryHome: View {
             .buttonStyle(.plain)
         }
         .padding(13)
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+        .background { DiaryPanel(shape: RoundedRectangle(cornerRadius: 19, style: .continuous)) }
         .overlay { GlassRim(radius: 21) }
         .opacity(item.done ? 0.66 : 1)
         .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
@@ -486,7 +507,18 @@ struct DiaryHome: View {
         let count = schedule.filter { !$0.event && !$0.cancelled }.count
         let otherWeek = monday != SchoolCalendar.monday(SchoolCalendar.day())
         return VStack(alignment: .leading, spacing: 11) {
-            DiarySegments(selection: $selectedDay, values: days.map { ($0, SchoolCalendar.title($0, pattern: "EE").capitalizedFirst) }, label: "День недели")
+            HStack(spacing: 2) {
+                ForEach(days, id: \.self) { day in
+                    Button { selectedDay = day } label: {
+                        VStack(spacing: 4) {
+                            Text(SchoolCalendar.title(day, pattern: "EE").uppercased()).font(.caption2)
+                            Text(SchoolCalendar.title(day, pattern: "d")).font(.headline)
+                        }.frame(maxWidth: .infinity, minHeight: 55)
+                         .foregroundStyle(selectedDay == day ? Color.black : Color.white)
+                         .background(selectedDay == day ? theme.accent : theme.surface, in: RoundedRectangle(cornerRadius: 15))
+                    }.buttonStyle(.plain)
+                }
+            }
             PanelCaption(title: SchoolCalendar.title(selectedDay, pattern: otherWeek ? "EEEE, d MMM" : "EEEE"),
                          detail: "\(count) " + diaryPlural(count, "урок", "урока", "уроков"))
                 .padding(.top, 5)

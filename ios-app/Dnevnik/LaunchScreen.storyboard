@@ -17,7 +17,7 @@
                                 </constraints>
                             </imageView>
                         </subviews>
-                        <color key="backgroundColor" white="0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                        <color key="backgroundColor" red="0.0745" green="0.0667" blue="0.1373" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                             <constraint firstItem="mark" firstAttribute="centerX" secondItem="launch-view" secondAttribute="centerX" id="center-x"/>
                             <constraint firstItem="mark" firstAttribute="centerY" secondItem="launch-view" secondAttribute="centerY" id="center-y"/>

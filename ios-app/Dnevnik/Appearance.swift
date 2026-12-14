@@ -25,8 +25,8 @@ enum FieldParticles: String, Codable, CaseIterable {
 struct AppearanceSettings: Codable {
     var surface = SurfaceStyle.material
     var typeface = DiaryTypeface.rounded
-    var hue = 0.728
-    var saturation = 0.34
+    var hue = 0.073
+    var saturation = 0.44
     var customAccentHex: String? = nil
     var motionBlur: Bool? = nil
     var tintSurfaces = true
@@ -66,7 +66,7 @@ final class DiaryAppearance: ObservableObject {
     }
     func tone(_ brightness: Double) -> Color {
         let sat = settings.tintSurfaces ? settings.saturation * 0.34 : 0
-        return Color(hue: settings.hue, saturation: sat, brightness: brightness)
+        return Color(hue: settings.surface == .matrix ? settings.hue : 0.71, saturation: settings.tintSurfaces ? max(0.23, sat) : 0, brightness: brightness)
     }
     func binding<T>(_ path: WritableKeyPath<AppearanceSettings, T>) -> Binding<T> {
         Binding(get: { self.settings[keyPath: path] }, set: { self.settings[keyPath: path] = $0 })
@@ -103,7 +103,7 @@ struct DiaryAppearanceRoot: ViewModifier {
 struct AppearanceScreen: View {
     @EnvironmentObject private var theme: DiaryAppearance
     @State private var help: String?
-    private let swatches = [(0.415, "Мята"), (0.77, "Сирень"), (0.55, "Лёд"), (0.095, "Песок"), (0.626, "Синий"), (0.956, "Роза")]
+    private let swatches = [(0.073, "Персик"), (0.415, "Мята"), (0.77, "Сирень"), (0.55, "Лёд"), (0.095, "Песок"), (0.626, "Синий"), (0.956, "Роза")]
 
     var body: some View {
         ScrollView {
@@ -181,7 +181,7 @@ struct AppearanceScreen: View {
                 Image(systemName: "circle.hexagongrid.fill").font(.system(size: 30)).foregroundStyle(theme.accent)
             }.frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Дневник").font(.system(.title, design: theme.settings.typeface.design).bold())
+                Text("EsyD").font(.system(.title, design: theme.settings.typeface.design).bold())
                 Text((theme.settings.surface == .glass ? "Liquid Glass" : theme.settings.surface.rawValue) + " · " + theme.settings.typeface.rawValue)
                     .font(.subheadline).foregroundStyle(DiaryPalette.secondary)
             }
