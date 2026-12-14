@@ -1446,27 +1446,27 @@ for config_id in ("11110000000000000000000E", "11110000000000000000000F"):
     )
     project_text = project_text[:start] + block + project_text[end:]
 
-objects_end = "\\n\\t};\\n\\trootObject ="
+objects_end = "\n\t};\n\trootObject ="
 if "111100000000000000000065 = {" not in project_text:
     if objects_end not in project_text:
         raise SystemExit("Xcode project objects terminator not found")
     new_widget_embed_objects = (
-        "\\n\\t\\t111100000000000000000064 = {\\n"
-        "\\t\\t\\tisa = PBXBuildFile;\\n"
-        "\\t\\t\\tfileRef = 11110000000000000000003E;\\n"
-        "\\t\\t\\tsettings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); };\\n"
-        "\\t\\t};\\n"
-        "\\t\\t111100000000000000000065 = {\\n"
-        "\\t\\t\\tisa = PBXCopyFilesBuildPhase;\\n"
-        "\\t\\t\\tbuildActionMask = 2147483647;\\n"
-        "\\t\\t\\tdstPath = \"\";\\n"
-        "\\t\\t\\tdstSubfolderSpec = 13;\\n"
-        "\\t\\t\\tfiles = (\\n"
-        "\\t\\t\\t\\t111100000000000000000064,\\n"
-        "\\t\\t\\t);\\n"
-        "\\t\\t\\tname = \"Embed App Extensions\";\\n"
-        "\\t\\t\\trunOnlyForDeploymentPostprocessing = 0;\\n"
-        "\\t\\t};\\n"
+        "\n\t\t111100000000000000000064 = {\n"
+        "\t\t\tisa = PBXBuildFile;\n"
+        "\t\t\tfileRef = 11110000000000000000003E;\n"
+        "\t\t\tsettings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); };\n"
+        "\t\t};\n"
+        "\t\t111100000000000000000065 = {\n"
+        "\t\t\tisa = PBXCopyFilesBuildPhase;\n"
+        "\t\t\tbuildActionMask = 2147483647;\n"
+        "\t\t\tdstPath = \"\";\n"
+        "\t\t\tdstSubfolderSpec = 13;\n"
+        "\t\t\tfiles = (\n"
+        "\t\t\t\t111100000000000000000064,\n"
+        "\t\t\t);\n"
+        "\t\t\tname = \"Embed App Extensions\";\n"
+        "\t\t\trunOnlyForDeploymentPostprocessing = 0;\n"
+        "\t\t};\n"
     )
     project_text = project_text.replace(objects_end, new_widget_embed_objects + objects_end, 1)
 project_file.write_text(project_text, encoding="utf-8")
