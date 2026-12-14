@@ -583,13 +583,16 @@ private fun HomeworkScreen(
     modifier: Modifier = Modifier
 ) {
     var filter by remember { mutableStateOf("Активные") }
+    var search by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf(HomeworkSort.DUE_DATE) }
     var purgeCandidate by remember { mutableStateOf<HomeworkItem?>(null) }
-    val visible = when (filter) {
+    val baseItems = when (filter) {
         "Готово" -> tasks.filter { it.done }
         "Все" -> tasks
         "Корзина" -> trash
         else -> tasks.filterNot { it.done }
     }
+    val visible = HomeworkQuery.filterAndSort(baseItems, search, sort)
     ScreenColumn(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column {
@@ -604,6 +607,30 @@ private fun HomeworkScreen(
             listOf("Активные", "Все", "Готово", "Корзина").forEach { option ->
                 FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option, fontSize = 11.sp) })
             }
+        }
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Поиск по предмету и заданию") },
+            leadingIcon = { Text("⌕", color = Muted, fontSize = 20.sp) }
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text("Сортировка", color = Muted, fontSize = 11.sp)
+            FilterChip(
+                selected = sort == HomeworkSort.DUE_DATE,
+                onClick = { sort = HomeworkSort.DUE_DATE },
+                label = { Text("По сроку", fontSize = 11.sp) }
+            )
+            FilterChip(
+                selected = sort == HomeworkSort.SUBJECT,
+                onClick = { sort = HomeworkSort.SUBJECT },
+                label = { Text("По предмету", fontSize = 11.sp) }
+            )
         }
         if (visible.isEmpty()) {
             EmptyStateCard(
