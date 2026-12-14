@@ -1503,32 +1503,27 @@ with extension_info.open("wb") as stream:
 # Refuse to publish an IPA unless the existing widget extension is actually embedded.
 build_script = Path("scripts/build-ipa.sh")
 build_text = build_script.read_text(encoding="utf-8")
-old_checks = """test -x "$app/Dnevnik"
-xcrun lipo -verify_arch arm64 "$app/Dnevnik"
-"""
-new_checks = """test -x "$app/Dnevnik"
+# Insert extension checks after the host executable check without depending on
+# whitespace or the exact lipo argument order used by older build scripts.
+if 'extension="$app/PlugIns/NextLesson.appex"' not in build_text:
+    anchor = 'test -x "$app/Dnevnik"'
+    if anchor not in build_text:
+        raise SystemExit("IPA script host app executable check not found")
+    extension_checks = """test -x "$app/Dnevnik"
 extension="$app/PlugIns/NextLesson.appex"
 test -d "$extension"
 test -f "$extension/Info.plist"
 extension_executable="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$extension/Info.plist")"
 test -x "$extension/$extension_executable"
-xcrun lipo -verify_arch arm64 "$app/Dnevnik"
 """
-if old_checks not in build_text:
-    raise SystemExit("IPA script app binary checks not found")
-build_text = build_text.replace(old_checks, new_checks, 1)
-old_archive_check = """grep -Fxq 'Payload/Dnevnik.app/Info.plist' "$work/entries"
-grep -Fxq 'Payload/Dnevnik.app/Dnevnik' "$work/entries"
-unzip -tq "$work/Dnevnik-unsigned.ipa"
-"""
-new_archive_check = """grep -Fxq 'Payload/Dnevnik.app/Info.plist' "$work/entries"
-grep -Fxq 'Payload/Dnevnik.app/Dnevnik' "$work/entries"
-grep -Fxq 'Payload/Dnevnik.app/PlugIns/NextLesson.appex/Info.plist' "$work/entries"
-unzip -tq "$work/Dnevnik-unsigned.ipa"
-"""
-if old_archive_check not in build_text:
-    raise SystemExit("IPA archive validation block not found")
-build_script.write_text(build_text.replace(old_archive_check, new_archive_check, 1), encoding="utf-8")
+    build_text = build_text.replace(anchor, extension_checks, 1)
+archive_anchor = "grep -Fxq 'Payload/Dnevnik.app/Dnevnik' \"$work/entries\""
+archive_check = "grep -Fxq 'Payload/Dnevnik.app/PlugIns/NextLesson.appex/Info.plist' \"$work/entries\""
+if archive_check not in build_text:
+    if archive_anchor not in build_text:
+        raise SystemExit("IPA archive app executable check not found")
+    build_text = build_text.replace(archive_anchor, archive_anchor + "\\n" + archive_check, 1)
+build_script.write_text(build_text, encoding="utf-8")
 
 print("iOS WidgetKit extension embedded and IPA validation now requires NextLesson.appex.")
 
