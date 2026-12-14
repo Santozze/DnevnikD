@@ -1449,7 +1449,7 @@ for config_id in ("11110000000000000000000E", "11110000000000000000000F"):
 project_file.write_text(project_text, encoding="utf-8")
 
 # Share the App Group with the host app as well as the widget extension.
-entitlements = ROOT / "Dnevnik" / "Dnevnik.entitlements"
+entitlements = ROOT / "Dnevnik.entitlements"
 entitlements.write_text("""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -1459,7 +1459,7 @@ entitlements.write_text("""<?xml version="1.0" encoding="UTF-8"?>
 """, encoding="utf-8")
 
 import plistlib
-app_info = ROOT / "Dnevnik" / "Info.plist"
+app_info = ROOT / "Info.plist"
 with app_info.open("rb") as stream:
     app_info_data = plistlib.load(stream)
 app_info_data["DnevnikWidgetGroup"] = "group.org.dnevnik.ios.widgets"
