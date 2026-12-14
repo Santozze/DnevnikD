@@ -555,21 +555,11 @@ private fun LessonsScreen(modifier: Modifier = Modifier) {
     ScreenColumn(modifier) {
         Text("РАСПИСАНИЕ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("Уроки", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Демонстрационное расписание", color = Mint, fontWeight = FontWeight.Bold)
-                Text("Время и кабинеты приведены как пример. Подключение школьного расписания ещё не настроено.", color = Muted, fontSize = 12.sp)
-            }
-        }
-        LessonPlan.weekdayLessons.forEachIndexed { index, lesson ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(34.dp).height(34.dp).clip(RoundedCornerShape(11.dp)).background(Raised), contentAlignment = Alignment.Center) {
-                    Text((index + 1).toString(), color = Mint, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.width(9.dp))
-                LessonRow(lesson)
-            }
-        }
+        EmptyStateCard(
+            "Расписание пока не подключено",
+            "Здесь появятся реальные уроки после настройки школьной синхронизации или локального редактора расписания.",
+            "calendar"
+        )
     }
 }
 
@@ -649,18 +639,20 @@ private fun GradesScreen(
 
 
 @Composable
-private fun LessonStatusCard(upcoming: ru.santozze.dnevnik.data.UpcomingLesson) {
+private fun LessonStatusCard(upcoming: ru.santozze.dnevnik.data.UpcomingLesson?) {
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Mint))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Muted))
                 Spacer(Modifier.width(8.dp))
-                Text(if (upcoming.isTomorrow) "Уроки на сегодня завершены" else "Следующий урок", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                Text(if (upcoming.isTomorrow) "ЗАВТРА" else upcoming.lesson.start, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (upcoming == null) "Расписание не подключено" else if (upcoming.isTomorrow) "Уроки на сегодня завершены" else "Следующий урок", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
-            Text(upcoming.lesson.subject, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("${upcoming.lesson.start}–${upcoming.lesson.end}  ·  каб. ${upcoming.lesson.room}", color = Muted, fontSize = 12.sp)
+            Text(upcoming?.lesson?.subject ?: "Нет данных об уроках", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(
+                upcoming?.let { "${it.lesson.start}–${it.lesson.end}  ·  каб. ${it.lesson.room}" }
+                    ?: "Подключи школьный источник или добавь расписание вручную.",
+                color = Muted, fontSize = 12.sp
+            )
         }
     }
 }
@@ -694,21 +686,20 @@ private fun StatLine(label: String, value: Int) {
 }
 
 @Composable
-private fun NextDayCard(upcoming: ru.santozze.dnevnik.data.UpcomingLesson) {
+private fun NextDayCard(upcoming: ru.santozze.dnevnik.data.UpcomingLesson?) {
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("БЛИЖАЙШИЙ УЧЕБНЫЙ ДЕНЬ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Spacer(Modifier.weight(1f))
-                Text(if (upcoming.isTomorrow) "Завтра" else "Сегодня", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            }
-            Text(upcoming.lesson.subject + (upcoming.following?.let { " · ${it.subject}" } ?: ""), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                LessonPlan.weekdayLessons.take(4).forEach { lesson ->
-                    Text("${lesson.number} · ${lesson.subject.take(4)}", color = Muted, fontSize = 10.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Raised).padding(horizontal = 8.dp, vertical = 6.dp))
-                }
-            }
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("БЛИЖАЙШИЙ УЧЕБНЫЙ ДЕНЬ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(
+                upcoming?.let { it.lesson.subject + (it.following?.let { next -> " · ${next.subject}" } ?: "") }
+                    ?: "Нет расписания для отображения",
+                fontSize = 16.sp, fontWeight = FontWeight.Bold
+            )
+            Text(
+                upcoming?.let { if (it.isTomorrow) "Завтра · ${LessonPlan.dateLabel(true)}" else "Сегодня · ${LessonPlan.dateLabel(false)}" }
+                    ?: "После подключения школы здесь появятся ближайшие уроки.",
+                color = Muted, fontSize = 11.sp
+            )
         }
     }
 }
