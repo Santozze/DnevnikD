@@ -174,7 +174,51 @@ private fun DnevnikApp() {
     val context = LocalContext.current
     val repository = remember(context) { DiaryRepository(context) }
     val scheduleRepository = remember(context) { ScheduleRepository(context) }
+    val backupManager = remember(context) { DiaryBackupManager(context) }
     var lessons by remember { mutableStateOf(scheduleRepository.load()) }
+    var pendingBackup by remember { mutableStateOf<ByteArray?>(null) }
+    var showBackupConfirmation by remember { mutableStateOf(false) }
+    var backupStatus by remember { mutableStateOf("") }
+    val exportBackup = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                val bytes = backupManager.export()
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: error("Не удалось открыть файл для записи.")
+                output.use { it.write(bytes) }
+            }
+            backupStatus = result.fold(
+                onSuccess = { "Резервная копия сохранена." },
+                onFailure = { "Не удалось создать копию: ${it.localizedMessage}" }
+            )
+        }
+    }
+    val importBackup = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: error("Не удалось открыть выбранный файл.")
+                input.use { it.readBytes() }
+            }
+            result.fold(
+                onSuccess = { bytes ->
+                    val validation = backupManager.validate(bytes)
+                    if (validation.valid) {
+                        pendingBackup = bytes
+                        showBackupConfirmation = true
+                        backupStatus = validation.message
+                    } else {
+                        backupStatus = validation.message
+                    }
+                },
+                onFailure = { backupStatus = "Не удалось прочитать файл: ${it.localizedMessage}" }
+            )
+        }
+    }
     var editingLesson by remember { mutableStateOf<Lesson?>(null) }
     var editingWeekday by remember { mutableStateOf(LocalDate.now().dayOfWeek.value) }
     var showLessonEditor by remember { mutableStateOf(false) }
@@ -314,10 +358,29 @@ private fun DnevnikApp() {
             containerColor = Panel,
             title = { Text("Настройки Dnevnik", fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Text("Моя школа", fontWeight = FontWeight.SemiBold)
                     Text("Подключение и синхронизация с электронным дневником ещё не реализованы в Android-версии.", color = Muted)
                     Text("Расписание хранится на устройстве. Подключение школьной синхронизации ещё не настроено.", color = Muted)
+                    Divider(color = Muted.copy(alpha = 0.18f))
+                    Text("Резервные копии", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Копия включает оценки, историю, домашние задания, корзину и расписание. Файл содержит личные школьные данные — храни его в безопасном месте.",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                    TextButton(onClick = {
+                        exportBackup.launch("Dnevnik-backup-${LocalDate.now()}.json")
+                    }) { Text("Экспортировать резервную копию") }
+                    TextButton(onClick = {
+                        importBackup.launch(arrayOf("application/json", "text/plain"))
+                    }) { Text("Восстановить из файла") }
+                    if (backupStatus.isNotBlank()) {
+                        Text(backupStatus, color = Mint, fontSize = 11.sp)
+                    }
                 }
             },
             confirmButton = {
@@ -370,6 +433,50 @@ private fun DnevnikApp() {
                 grades = grades.filterNot { it.id == id }
                 repository.saveGrades(grades)
                 showGradeEditor = false
+            }
+        )
+    }
+
+    if (showBackupConfirmation && pendingBackup != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showBackupConfirmation = false
+                pendingBackup = null
+            },
+            containerColor = Panel,
+            title = { Text("Восстановить резервную копию?") },
+            text = {
+                Text(
+                    "Текущие оценки, задания и расписание будут заменены содержимым выбранной копии. Перед этим файл уже прошёл проверку формата и целостности записей.",
+                    color = Muted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val bytes = pendingBackup
+                    if (bytes != null) {
+                        val result = backupManager.restore(bytes)
+                        backupStatus = result.message
+                        if (result.success) {
+                            tasks = repository.loadHomework()
+                            trashTasks = repository.loadTrash()
+                            grades = repository.loadGrades()
+                            gradeScale = repository.loadGradeScale()
+                            gradeHistory = repository.loadGradeHistory()
+                            lessons = scheduleRepository.load()
+                            refreshScheduleWidget(context)
+                        }
+                    }
+                    showBackupConfirmation = false
+                    pendingBackup = null
+                    showSettings = true
+                }) { Text("Восстановить") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showBackupConfirmation = false
+                    pendingBackup = null
+                }) { Text("Отмена") }
             }
         )
     }
