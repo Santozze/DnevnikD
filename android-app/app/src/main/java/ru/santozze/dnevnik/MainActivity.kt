@@ -1,7 +1,13 @@
 package ru.santozze.dnevnik
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -107,6 +113,28 @@ private fun dueLabel(value: String): String {
 private fun gradeDateLabel(value: String): String =
     runCatching { LocalDate.parse(value).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale("ru"))) }
         .getOrDefault(value)
+
+private fun attachmentDisplayName(context: android.content.Context, raw: String): String {
+    val uri = Uri.parse(raw)
+    val projection = arrayOf(OpenableColumns.DISPLAY_NAME)
+    return runCatching {
+        context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index)?.takeIf { it.isNotBlank() }
+            } else null
+        }
+    }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "Файл"
+}
+
+private fun openHomeworkAttachment(context: android.content.Context, raw: String) {
+    val uri = Uri.parse(raw)
+    val mime = context.contentResolver.getType(uri) ?: "*/*"
+    val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    runCatching { context.startActivity(intent) }
+        .onFailure { Toast.makeText(context, "Не удалось открыть файл: ${it.localizedMessage}", Toast.LENGTH_LONG).show() }
+}
 
 @Composable
 private fun DnevnikTheme(content: @Composable () -> Unit) {
@@ -820,7 +848,10 @@ private fun HomeworkListCard(task: HomeworkItem, onClick: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(task.subject, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(task.details, color = Muted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Text(if (task.done) "ВЫПОЛНЕНО" else task.due.uppercase(Locale("ru")), color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                if (task.attachments.isNotEmpty()) {
+                    Text("Прикреплено файлов: ${task.attachments.size}", color = Mint, fontSize = 10.sp)
+                }
+                Text(if (task.done) "ВЫПОЛНЕНО" else dueLabel(task.due).uppercase(Locale("ru")), color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
             }
             Text("›", color = Muted, fontSize = 25.sp)
         }
@@ -855,16 +886,31 @@ private fun TaskEditorDialog(
     onSave: (HomeworkItem) -> Unit,
     onDelete: (String) -> Unit
 ) {
+    val context = LocalContext.current
     var subject by remember(task?.id) { mutableStateOf(task?.subject ?: "Математика") }
     var details by remember(task?.id) { mutableStateOf(task?.details ?: "") }
     var due by remember(task?.id) { mutableStateOf(task?.due ?: LocalDate.now().toString()) }
     var done by remember(task?.id) { mutableStateOf(task?.done ?: false) }
+    var attachments by remember(task?.id) { mutableStateOf(task?.attachments ?: emptyList()) }
+    val attachmentPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { selected ->
+        selected.forEach { uri ->
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+        attachments = (attachments + selected.map(Uri::toString)).distinct()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Panel,
         title = { Text(task?.let { "Изменить задание" } ?: "Новое задание", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(value = subject, onValueChange = { subject = it }, label = { Text("Предмет") }, singleLine = true)
                 OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text("Что задали") }, minLines = 2)
                 Text("Срок", color = Muted, fontWeight = FontWeight.Bold)
@@ -878,13 +924,41 @@ private fun TaskEditorDialog(
                     Text("Отметить выполненным", modifier = Modifier.weight(1f))
                     androidx.compose.material3.Switch(checked = done, onCheckedChange = { done = it })
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Вложения", fontWeight = FontWeight.Bold)
+                        Text("Файлы и фотографии", color = Muted, fontSize = 11.sp)
+                    }
+                    TextButton(onClick = { attachmentPicker.launch(arrayOf("*/*")) }) { Text("Добавить") }
+                }
+                attachments.forEachIndexed { index, raw ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = { openHomeworkAttachment(context, raw) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                attachmentDisplayName(context, raw),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(onClick = { attachments = attachments.filterIndexed { i, _ -> i != index } }) {
+                            Text("Убрать", color = Muted)
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 onSave(HomeworkItem(
                     id = task?.id ?: java.util.UUID.randomUUID().toString(),
-                    subject = subject.trim().ifEmpty { "Предмет" }, due = due, details = details.trim(), done = done
+                    subject = subject.trim().ifEmpty { "Предмет" },
+                    due = due,
+                    details = details.trim(),
+                    done = done,
+                    attachments = attachments
                 ))
             }, enabled = subject.isNotBlank()) { Text("Сохранить") }
         },
