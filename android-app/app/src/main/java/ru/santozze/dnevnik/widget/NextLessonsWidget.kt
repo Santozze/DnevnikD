@@ -65,7 +65,11 @@ class NextLessonsWidget : GlanceAppWidget() {
                         )
                         Spacer(modifier = GlanceModifier.defaultWeight())
                         Text(
-                            text = if (upcoming.isTomorrow) "Завтра" else "Сегодня",
+                            text = when (upcoming.daysUntil) {
+                                0 -> "Сегодня"
+                                1 -> "Завтра"
+                                else -> "Через ${upcoming.daysUntil} дн."
+                            },
                             style = TextStyle(color = ColorProvider(Color(0xFFB9C2BC)), fontSize = 11.sp)
                         )
                     }
