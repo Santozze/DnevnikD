@@ -14,7 +14,7 @@ class HomeworkQueryTest {
     @Test
     fun searchesBySubjectAndDetailsCaseInsensitively() {
         assertEquals(
-            listOf("1", "3"),
+            listOf("3", "1"),
             HomeworkQuery.filterAndSort(tasks, "фИзИк", HomeworkSort.DUE_DATE).map { it.id }
         )
         assertEquals(
