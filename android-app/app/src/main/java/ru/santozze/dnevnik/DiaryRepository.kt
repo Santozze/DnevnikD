@@ -14,8 +14,16 @@ data class HomeworkItem(
     val due: String,
     val details: String,
     val done: Boolean = false,
-    val priority: Int = 1
+    val priority: Int = 1,
+    val deletedAt: Long? = null
 )
+
+object HomeworkLifecycle {
+    fun moveToTrash(item: HomeworkItem, deletedAt: Long = System.currentTimeMillis()): HomeworkItem =
+        item.copy(deletedAt = deletedAt)
+
+    fun restore(item: HomeworkItem): HomeworkItem = item.copy(deletedAt = null)
+}
 
 data class GradeRecord(
     val id: String = UUID.randomUUID().toString(),
@@ -197,26 +205,73 @@ object GradeMath {
 class DiaryRepository(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("dnevnik_local_v1", Context.MODE_PRIVATE)
 
-    fun loadHomework(): List<HomeworkItem> = readArray("homework").mapNotNull { row ->
-        runCatching {
-            HomeworkItem(
-                id = row.getString("id"),
-                subject = row.getString("subject"),
-                due = row.getString("due"),
-                details = row.optString("details"),
-                done = row.optBoolean("done"),
-                priority = row.optInt("priority", 1).coerceIn(0, 2)
-            ).takeIf { it.subject.isNotBlank() && runCatching { LocalDate.parse(it.due) }.isSuccess }
-        }.getOrNull()
+    /** Active tasks; trashed rows are deliberately not exposed to regular screens. */
+    fun loadHomework(): List<HomeworkItem> = loadAllHomework().filter { it.deletedAt == null }
+
+    fun loadTrash(): List<HomeworkItem> = loadAllHomework()
+        .filter { it.deletedAt != null }
+        .sortedByDescending { it.deletedAt }
+
+    /** Replace the active task snapshot but retain items already in the trash. */
+    fun saveHomework(items: List<HomeworkItem>) {
+        val retainedTrash = loadTrash()
+        writeHomework(items.filter { it.deletedAt == null } + retainedTrash)
     }
 
-    fun saveHomework(items: List<HomeworkItem>) {
-        val array = JSONArray()
-        items.distinctBy { it.id }.forEach { item ->
-            array.put(JSONObject().put("id", item.id).put("subject", item.subject)
-                .put("due", item.due).put("details", item.details)
-                .put("done", item.done).put("priority", item.priority.coerceIn(0, 2)))
+    fun moveHomeworkToTrash(id: String): Boolean {
+        val all = loadAllHomework()
+        if (all.none { it.id == id && it.deletedAt == null }) return false
+        writeHomework(all.map { if (it.id == id) HomeworkLifecycle.moveToTrash(it) else it })
+        return loadTrash().any { it.id == id }
+    }
+
+    fun restoreHomework(id: String): Boolean {
+        val all = loadAllHomework()
+        val target = all.firstOrNull { it.id == id && it.deletedAt != null } ?: return false
+        writeHomework(all.map { if (it.id == target.id) HomeworkLifecycle.restore(it) else it })
+        return loadHomework().any { it.id == id }
+    }
+
+    fun permanentlyDeleteHomework(id: String): Boolean {
+        val all = loadAllHomework()
+        if (all.none { it.id == id && it.deletedAt != null }) return false
+        writeHomework(all.filterNot { it.id == id })
+        return loadTrash().none { it.id == id }
+    }
+
+    private fun loadAllHomework(): List<HomeworkItem> = readArray("homework")
+        .mapNotNull(::decodeHomework)
+        .distinctBy { it.id }
+
+    private fun decodeHomework(row: JSONObject): HomeworkItem? = runCatching {
+        val deletedAt = if (row.isNull("deletedAt")) null else row.optLong("deletedAt").takeIf { it > 0L }
+        HomeworkItem(
+            id = row.getString("id"),
+            subject = row.getString("subject"),
+            due = row.getString("due"),
+            details = row.optString("details"),
+            done = row.optBoolean("done"),
+            priority = row.optInt("priority", 1).coerceIn(0, 2),
+            deletedAt = deletedAt
+        ).takeIf {
+            it.id.isNotBlank() && it.subject.isNotBlank() &&
+                runCatching { LocalDate.parse(it.due) }.isSuccess
         }
+    }.getOrNull()
+
+    private fun encodeHomework(item: HomeworkItem): JSONObject =
+        JSONObject()
+            .put("id", item.id)
+            .put("subject", item.subject)
+            .put("due", item.due)
+            .put("details", item.details)
+            .put("done", item.done)
+            .put("priority", item.priority.coerceIn(0, 2))
+            .put("deletedAt", item.deletedAt ?: JSONObject.NULL)
+
+    private fun writeHomework(items: List<HomeworkItem>) {
+        val array = JSONArray()
+        items.distinctBy { it.id }.forEach { array.put(encodeHomework(it)) }
         preferences.edit().putString("homework", array.toString()).apply()
     }
 
