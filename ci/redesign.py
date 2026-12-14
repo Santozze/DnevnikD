@@ -1407,7 +1407,7 @@ new_app_target = """\t\t111100000000000000000002 = {
 \t\t\t\t111100000000000000000007,
 \t\t\t\t111100000000000000000009,
 \t\t\t\t111100000000000000000008,
-\t\t\t\t111100000000000000000042,
+\t\t\t\t111100000000000000000065,
 \t\t\t);
 \t\t\tbuildRules = ();
 \t\t\tdependencies = (
@@ -1446,6 +1446,29 @@ for config_id in ("11110000000000000000000E", "11110000000000000000000F"):
     )
     project_text = project_text[:start] + block + project_text[end:]
 
+objects_end = "\\n\\t};\\n\\trootObject ="
+if "111100000000000000000065 = {" not in project_text:
+    if objects_end not in project_text:
+        raise SystemExit("Xcode project objects terminator not found")
+    new_widget_embed_objects = """\\n\\t\\t111100000000000000000064 = {
+\\t\\t\\tisa = PBXBuildFile;
+\\t\\t\\tfileRef = 11110000000000000000003E;
+\\t\\t\\tsettings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); };
+\\t\\t};
+\\t\\t111100000000000000000065 = {
+\\t\\t\\tisa = PBXCopyFilesBuildPhase;
+\\t\\t\\tbuildActionMask = 2147483647;
+\\t\\t\\tdstPath = "";
+\\t\\t\\tdstSubfolderSpec = 13;
+\\t\\t\\tfiles = (
+\\t\\t\\t\\t111100000000000000000064,
+\\t\\t\\t);
+\\t\\t\\tname = "Embed App Extensions";
+\\t\\t\\trunOnlyForDeploymentPostprocessing = 0;
+\\t\\t};
+"""
+    project_text = project_text.replace(objects_end, new_widget_embed_objects + objects_end, 1)
+
 project_file.write_text(project_text, encoding="utf-8")
 
 # Share the App Group with the host app as well as the widget extension.
@@ -1465,6 +1488,14 @@ with app_info.open("rb") as stream:
 app_info_data["DnevnikWidgetGroup"] = "group.org.dnevnik.ios.widgets"
 with app_info.open("wb") as stream:
     plistlib.dump(app_info_data, stream, fmt=plistlib.FMT_BINARY, sort_keys=True)
+
+# WidgetSnapshot.read() executes inside the extension bundle, not the host app.
+extension_info = Path("NextLesson/Info.plist")
+with extension_info.open("rb") as stream:
+    extension_info_data = plistlib.load(stream)
+extension_info_data["DnevnikWidgetGroup"] = "group.org.dnevnik.ios.widgets"
+with extension_info.open("wb") as stream:
+    plistlib.dump(extension_info_data, stream, fmt=plistlib.FMT_BINARY, sort_keys=True)
 
 # Refuse to publish an IPA unless the existing widget extension is actually embedded.
 build_script = Path("scripts/build-ipa.sh")
