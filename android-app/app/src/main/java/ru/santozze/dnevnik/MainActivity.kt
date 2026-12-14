@@ -121,7 +121,7 @@ private fun attachmentDisplayName(context: android.content.Context, raw: String)
         context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
                 val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) cursor.getString(index)?.takeIf { it.isNotBlank() }
+                if (index >= 0) cursor.getString(index)?.takeIf { it.isNotBlank() } else null
             } else null
         }
     }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "Файл"
