@@ -41,7 +41,7 @@ class GradeMathTest {
     @Test
     fun requiredMarksCalculatesBestFutureMarks() {
         val grades = listOf(GradeRecord(subject = "Физика", value = "3"))
-        assertEquals(2, GradeMath.requiredBestMarks(grades, "4", GradeScale.FIVE))
+        assertEquals(1, GradeMath.requiredBestMarks(grades, "4", GradeScale.FIVE))
     }
 
     @Test
