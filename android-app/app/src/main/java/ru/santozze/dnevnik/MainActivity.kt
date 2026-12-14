@@ -549,7 +549,7 @@ private fun HomeScreen(
     tasks: List<HomeworkItem>,
     grades: List<GradeRecord>,
     lessons: List<Lesson>,
-    onOpenTask: (HomeworkItem) -> Unit,
+    onOpenTask: (HomeworkItem?) -> Unit,
     onEditGrade: (GradeRecord) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAssistant: () -> Unit,
