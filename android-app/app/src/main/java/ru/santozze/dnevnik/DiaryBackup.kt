@@ -130,6 +130,13 @@ class DiaryBackupManager(context: Context) {
         return root.toString(2).toByteArray(StandardCharsets.UTF_8)
     }
 
+    fun validate(data: ByteArray): BackupValidation {
+        val root = runCatching { JSONObject(String(data, StandardCharsets.UTF_8)) }.getOrElse {
+            return BackupValidation(false, "Файл не является корректным JSON.")
+        }
+        return DiaryBackupFormat.validate(root)
+    }
+
     fun restore(data: ByteArray): BackupImportResult {
         val root = runCatching { JSONObject(String(data, StandardCharsets.UTF_8)) }.getOrElse {
             return BackupImportResult(false, "Файл не является корректным JSON.")
@@ -138,7 +145,7 @@ class DiaryBackupManager(context: Context) {
         if (!validation.valid) return BackupImportResult(false, validation.message)
 
         val oldLessons = schedulePreferences.getString("lessons", "[]") ?: "[]"
-        val newLessons = root.getJSONArray("lessons").toString()
+        val newLessons = root.optJSONArray("lessons")?.toString() ?: "[]"
         val diaryEditor = diaryPreferences.edit()
             .putString("homework", root.getJSONArray("homework").toString())
             .putString("grades", root.getJSONArray("grades").toString())
