@@ -203,6 +203,30 @@ object GradeMath {
     }
 }
 
+enum class HomeworkSort { DUE_DATE, SUBJECT }
+
+object HomeworkQuery {
+    fun filterAndSort(items: List<HomeworkItem>, query: String, sort: HomeworkSort): List<HomeworkItem> {
+        val term = query.trim().lowercase(java.util.Locale.ROOT)
+        val filtered = if (term.isEmpty()) items else items.filter { item ->
+            item.subject.contains(term, ignoreCase = true) ||
+                item.details.contains(term, ignoreCase = true) ||
+                item.attachments.any { it.contains(term, ignoreCase = true) }
+        }
+        return when (sort) {
+            HomeworkSort.DUE_DATE -> filtered.sortedWith(
+                compareBy<HomeworkItem> { it.due }
+                    .thenBy { it.done }
+                    .thenBy { it.subject.lowercase(java.util.Locale.ROOT) }
+            )
+            HomeworkSort.SUBJECT -> filtered.sortedWith(
+                compareBy<HomeworkItem> { it.subject.lowercase(java.util.Locale.ROOT) }
+                    .thenBy { it.due }
+            )
+        }
+    }
+}
+
 class DiaryRepository(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("dnevnik_local_v1", Context.MODE_PRIVATE)
 
