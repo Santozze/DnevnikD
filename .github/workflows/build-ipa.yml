@@ -38,10 +38,10 @@ jobs:
       - name: Build unsigned IPA
         run: ./scripts/build-ipa.sh
 
-      - name: Upload IPA artifact for maintainer use
+      - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Dnevnik-Internal-${{ github.run_number }}
+          name: DnevnikDrops-unsigned-IPA
           path: dist/Dnevnik-unsigned.ipa
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 14
