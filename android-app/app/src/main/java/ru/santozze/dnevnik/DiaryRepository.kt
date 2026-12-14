@@ -15,7 +15,8 @@ data class HomeworkItem(
     val details: String,
     val done: Boolean = false,
     val priority: Int = 1,
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val attachments: List<String> = emptyList()
 )
 
 object HomeworkLifecycle {
@@ -245,6 +246,9 @@ class DiaryRepository(context: Context) {
 
     private fun decodeHomework(row: JSONObject): HomeworkItem? = runCatching {
         val deletedAt = if (row.isNull("deletedAt")) null else row.optLong("deletedAt").takeIf { it > 0L }
+        val attachments = row.optJSONArray("attachments")?.let { values ->
+            (0 until values.length()).mapNotNull { index -> values.optString(index).takeIf { it.isNotBlank() } }
+        }.orEmpty()
         HomeworkItem(
             id = row.getString("id"),
             subject = row.getString("subject"),
@@ -252,15 +256,18 @@ class DiaryRepository(context: Context) {
             details = row.optString("details"),
             done = row.optBoolean("done"),
             priority = row.optInt("priority", 1).coerceIn(0, 2),
-            deletedAt = deletedAt
+            deletedAt = deletedAt,
+            attachments = attachments.distinct()
         ).takeIf {
             it.id.isNotBlank() && it.subject.isNotBlank() &&
                 runCatching { LocalDate.parse(it.due) }.isSuccess
         }
     }.getOrNull()
 
-    private fun encodeHomework(item: HomeworkItem): JSONObject =
-        JSONObject()
+    private fun encodeHomework(item: HomeworkItem): JSONObject {
+        val attachments = JSONArray()
+        item.attachments.distinct().forEach { attachments.put(it) }
+        return JSONObject()
             .put("id", item.id)
             .put("subject", item.subject)
             .put("due", item.due)
@@ -268,6 +275,8 @@ class DiaryRepository(context: Context) {
             .put("done", item.done)
             .put("priority", item.priority.coerceIn(0, 2))
             .put("deletedAt", item.deletedAt ?: JSONObject.NULL)
+            .put("attachments", attachments)
+    }
 
     private fun writeHomework(items: List<HomeworkItem>) {
         val array = JSONArray()
