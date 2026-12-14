@@ -1450,25 +1450,25 @@ objects_end = "\\n\\t};\\n\\trootObject ="
 if "111100000000000000000065 = {" not in project_text:
     if objects_end not in project_text:
         raise SystemExit("Xcode project objects terminator not found")
-    new_widget_embed_objects = """\\n\\t\\t111100000000000000000064 = {
-\\t\\t\\tisa = PBXBuildFile;
-\\t\\t\\tfileRef = 11110000000000000000003E;
-\\t\\t\\tsettings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); };
-\\t\\t};
-\\t\\t111100000000000000000065 = {
-\\t\\t\\tisa = PBXCopyFilesBuildPhase;
-\\t\\t\\tbuildActionMask = 2147483647;
-\\t\\t\\tdstPath = "";
-\\t\\t\\tdstSubfolderSpec = 13;
-\\t\\t\\tfiles = (
-\\t\\t\\t\\t111100000000000000000064,
-\\t\\t\\t);
-\\t\\t\\tname = "Embed App Extensions";
-\\t\\t\\trunOnlyForDeploymentPostprocessing = 0;
-\\t\\t};
-"""
+    new_widget_embed_objects = (
+        "\\n\\t\\t111100000000000000000064 = {\\n"
+        "\\t\\t\\tisa = PBXBuildFile;\\n"
+        "\\t\\t\\tfileRef = 11110000000000000000003E;\\n"
+        "\\t\\t\\tsettings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); };\\n"
+        "\\t\\t};\\n"
+        "\\t\\t111100000000000000000065 = {\\n"
+        "\\t\\t\\tisa = PBXCopyFilesBuildPhase;\\n"
+        "\\t\\t\\tbuildActionMask = 2147483647;\\n"
+        "\\t\\t\\tdstPath = \"\";\\n"
+        "\\t\\t\\tdstSubfolderSpec = 13;\\n"
+        "\\t\\t\\tfiles = (\\n"
+        "\\t\\t\\t\\t111100000000000000000064,\\n"
+        "\\t\\t\\t);\\n"
+        "\\t\\t\\tname = \"Embed App Extensions\";\\n"
+        "\\t\\t\\trunOnlyForDeploymentPostprocessing = 0;\\n"
+        "\\t\\t};\\n"
+    )
     project_text = project_text.replace(objects_end, new_widget_embed_objects + objects_end, 1)
-
 project_file.write_text(project_text, encoding="utf-8")
 
 # Share the App Group with the host app as well as the widget extension.
