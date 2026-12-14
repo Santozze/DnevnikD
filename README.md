@@ -1,102 +1,72 @@
-# DnevnikD
+# Dnevnik
 
 <p align="center">
-  <strong>Твой школьный дневник — в более чистом и удобном интерфейсе.</strong><br>
-  <sub>Расписание · домашние задания · плавные формы · персонализация</sub>
+  <strong>Школьный дневник, в котором всё нужное — на виду.</strong><br>
+  <sub>Расписание · домашние задания · оценки · виджеты</sub>
 </p>
 
 <p align="center">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-iOS-111827?style=for-the-badge&logo=apple&logoColor=white">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0-ec4899?style=for-the-badge">
-  <img alt="Build" src="https://img.shields.io/badge/build-passing-16a34a?style=for-the-badge">
-  <img alt="License" src="https://img.shields.io/badge/license-not%20specified-gray?style=for-the-badge">
+  <img src="https://img.shields.io/badge/iOS-in%20development-111827?style=for-the-badge&logo=apple" alt="iOS">
+  <img src="https://img.shields.io/badge/Android-roadmap-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android">
+  <img src="https://img.shields.io/badge/releases-stable%20only-8B5CF6?style=for-the-badge" alt="Stable releases">
 </p>
 
 <p align="center">
-  <a href="https://github.com/Santozze/DnevnikD/actions">Сборки</a> ·
-  <a href="https://github.com/Santozze/DnevnikD/issues">Сообщить о проблеме</a> ·
-  <a href="https://github.com/Santozze/DnevnikD/releases">Релизы</a>
-</p>
-
----
-
-## О проекте
-
-**DnevnikD** — экспериментальный iOS-проект на основе Dnevnik Drops. Цель проекта — сделать работу со школьными делами визуально понятнее и приятнее: меньше лишних элементов, больше внимания расписанию и домашним заданиям.
-
-## Что входит в версию 1.0
-
-- Обновлённый интерфейс приложения.
-- Домашние задания в виде абстрактных визуальных форм.
-- Плавное движение элементов интерфейса.
-- Визуальное разделение активных и выполненных заданий.
-- Обновлённые экраны и исправления интерфейса.
-- Автоматическая сборка IPA через GitHub Actions.
-
-> Версия 1.0 — первая опубликованная сборка проекта. Некоторые возможности и детали интерфейса могут меняться в следующих обновлениях.
-
-## Загрузка
-
-Последняя проверенная CI-сборка: **Build #8**.
-
-- [Открыть сборку и скачать IPA из Artifacts](https://github.com/Santozze/DnevnikD/actions/runs/49300998082)
-- [Посмотреть все запуски GitHub Actions](https://github.com/Santozze/DnevnikD/actions)
-
-В артефакте сборки находится файл `Dnevnik-unsigned.ipa`.
-
-### Установка
-
-IPA в CI собирается без подписи. Для установки на iPhone потребуется подписать приложение подходящим способом и установить его через совместимый инструмент sideloading. Обычная установка через App Store для этой сборки не предусмотрена.
-
-## Сборка проекта
-
-Сборка выполняется в GitHub Actions на macOS:
-
-1. Репозиторий получает исходный архив проекта.
-2. Проект распаковывается и проходит подготовку интерфейса.
-3. Xcode проверяет проект.
-4. Создаётся unsigned IPA.
-5. Готовый IPA загружается как артефакт workflow.
-
-Запустить сборку вручную можно на вкладке [Actions](https://github.com/Santozze/DnevnikD/actions), выбрав workflow **Build Dnevnik Drops IPA** и нажав **Run workflow**.
-
-## Статус
-
-| Проверка | Результат |
-| --- | --- |
-| GitHub Actions build #8 | Успешно |
-| Создание IPA | Успешно |
-| Загрузка артефакта | Успешно |
-| Проверка наличия IPA в архиве | Успешно |
-
-## Обратная связь
-
-Нашёл ошибку или хочешь предложить улучшение? Создай [Issue](https://github.com/Santozze/DnevnikD/issues).
-
----
-
-<p align="center">
-  Сделано с вниманием к деталям · <a href="https://github.com/Santozze">Santozze</a>
+  <a href="https://github.com/Santozze/DnevnikD/releases">Скачать релиз</a> ·
+  <a href="https://github.com/Santozze/DnevnikD/issues">Сообщить об ошибке</a> ·
+  <a href="https://github.com/Santozze/DnevnikD/blob/main/ANDROID_ROADMAP.md">План Android</a>
 </p>
 
 ---
 
-## English
+## О Dnevnik
 
-**DnevnikD** is an experimental iOS school diary project focused on a cleaner interface and a more visual way to work with homework.
+Dnevnik — современный школьный дневник с упором на ясную структуру, аккуратную типографику и живые визуальные элементы. Главная идея — быстро понять, что нужно сделать сегодня и какие уроки впереди.
 
-### Version 1.0 highlights
+## Возможности проекта
 
-- Redesigned app interface.
-- Abstract visual forms for homework items.
-- Smooth interface motion.
-- Visual distinction between active and completed tasks.
-- Automated unsigned IPA builds with GitHub Actions.
+- **Домашние задания** — визуальная стена из абстрактных форм.
+- **Расписание** — ближайшие уроки, время и кабинеты.
+- **Оценки** — последние результаты в одном месте.
+- **Персонализация** — темы и настройки внешнего вида.
+- **Виджеты** — быстрый доступ к ближайшим урокам с домашнего экрана.
 
-### Download
+## Платформы
 
-The verified CI build is [Build #8](https://github.com/Santozze/DnevnikD/actions/runs/49300998082). Download the `Dnevnik-unsigned.ipa` file from the workflow's **Artifacts** section.
+| Платформа | Статус |
+|---|---|
+| iOS | Прототип и текущая разработка |
+| Android | Планируется; см. [план разработки](ANDROID_ROADMAP.md) |
+| Android: виджет ближайших уроков | Запланирован |
 
-The IPA is unsigned. You need to sign it and use a compatible sideloading method before installing it on an iPhone.
+## Скачать
 
-For issues and suggestions, please use [GitHub Issues](https://github.com/Santozze/DnevnikD/issues).
+Пользовательские версии будут публиковаться только в **GitHub Releases**. Вкладка Actions используется для внутренней разработки и тестов; её артефакты не являются публичными релизами.
+
+<blockquote>
+  <strong>Нет опубликованного стабильного релиза?</strong><br>
+  Значит, готовая версия пока не выпущена. Не скачивайте случайные сборки из Actions.
+</blockquote>
+
+<a href="https://github.com/Santozze/DnevnikD/releases">Открыть страницу релизов →</a>
+
+## Android: ближайшие уроки
+
+Планируется нативный виджет для главного экрана Android в фирменном стиле Dnevnik. Он будет показывать ближайший урок, время, кабинет, следующий урок и окончание учебного дня. Предусмотрим компактный и расширенный размеры, обновление после синхронизации и открытие выбранного урока по нажатию.
+
+## Для разработчиков
+
+Репозиторий открыт для просмотра. Рабочие сборки, скрипты и служебные файлы используются для разработки. Публичные версии предназначены для обычных пользователей и будут появляться отдельно в Releases.
+
+Пожалуйста, отправляйте сообщения об ошибках и предложения через [Issues](https://github.com/Santozze/DnevnikD/issues).
+
+## Язык
+
+- Русский — основной.
+- English — planned.
+
+---
+
+<p align="center">
+  <sub>Создано <a href="https://github.com/Santozze">Santozze</a></sub>
+</p>
