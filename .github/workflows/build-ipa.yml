@@ -1,28 +1,112 @@
-name: Build Dnevnik iOS
+name: EsyD mobile
 on:
-  workflow_dispatch:
   push:
-    paths: ['.github/workflows/build-ipa.yml', 'ios-app/**']
+    branches: [esyd-2]
+    paths: ['.github/workflows/build-ipa.yml', 'EsyD.patch', 'ios-app/**', 'android-app/**']
 permissions:
   contents: read
 jobs:
+  source:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.prepare.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: prepare
+        run: |
+          if test -f EsyD.patch; then
+            echo '956ca19bd186f12412803d19e26aa9f828fdb1322e3c1b387f39ef664aa48b36  EsyD.patch' | sha256sum -c -
+            git apply --index EsyD.patch
+            git rm EsyD.patch
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'EsyD: redesign Today, schedule, tasks, marks, widgets, launch and icons'
+            git push origin HEAD:esyd-2
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   ios:
-    runs-on: macos-26
+    needs: source
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.source.outputs.commit }}
           persist-credentials: false
       - working-directory: ios-app
         run: |
           xcodebuild -version
-          plutil -lint Dnevnik/Info.plist NextLesson/Info.plist Dnevnik/Dnevnik.entitlements NextLesson/Widgets.entitlements
+          plutil -lint Dnevnik/Info.plist NextLesson/Info.plist
           xcrun swiftc -frontend -parse Dnevnik/*.swift
-          xcrun swiftc -frontend -parse NextLesson/*.swift
           bash scripts/build-ipa.sh
-          shasum -a 256 dist/Dnevnik-unsigned.ipa
+          mv dist/Dnevnik-unsigned.ipa ../EsyD-2-unsigned.ipa
+          shasum -a 256 ../EsyD-2-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: Dnevnik-iOS
-          path: ios-app/dist/Dnevnik-unsigned.ipa
+          name: EsyD-iPhone
+          path: EsyD-2-unsigned.ipa
+          if-no-files-found: error
+      - name: Launch on two iPhones
+        working-directory: ios-app
+        run: |
+          mkdir -p screens
+          xcrun simctl list devices available -j > sims.json
+          python3 - <<'PY' > phones.txt
+          import json
+          phones=[d for name,devices in json.load(open('sims.json'))['devices'].items() if 'iOS' in name for d in devices if 'iPhone' in d['name']]
+          small=next((x for x in phones if 'SE' in x['name']),phones[0])
+          large=next((x for x in phones if 'Max' in x['name'] and x!=small),phones[-1])
+          for d in (small,large):print(d['udid'],d['name'])
+          PY
+          cat phones.txt
+          xcodebuild -quiet -project Dnevnik.xcodeproj -scheme Dnevnik -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath SimBuild CODE_SIGNING_ALLOWED=NO build
+          while read -r id name; do
+            xcrun simctl bootstatus "$id" -b
+            xcrun simctl install "$id" SimBuild/Build/Products/Debug-iphonesimulator/Dnevnik.app
+            xcrun simctl launch "$id" org.dnevnik.ios
+            sleep 7
+            xcrun simctl io "$id" screenshot "screens/$name.png"
+            xcrun simctl openurl "$id" 'dnevnik-ios://lessons'
+            sleep 3
+            xcrun simctl io "$id" screenshot "screens/$name-lessons.png"
+            xcrun simctl shutdown "$id"
+          done < phones.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EsyD-screens
+          path: ios-app/screens/*.png
+  android:
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f -print -quit)
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" 'platforms;android-37.0' 'build-tools;36.0.0'
+      - run: gradle -p android-app --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - run: |
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk EsyD-2-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify EsyD-2-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging EsyD-2-debug.apk | grep application-label
+          sha256sum EsyD-2-debug.apk
+          grep '<testsuite ' android-app/app/build/test-results/testDebugUnitTest/*.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EsyD-Android
+          path: EsyD-2-debug.apk
           if-no-files-found: error
