@@ -1,0 +1,43 @@
+name: Build Dnevnik Drops IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "DnevnikDropsNext.zip"
+      - ".github/workflows/build-ipa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unpack Xcode project
+        run: |
+          test -f DnevnikDropsNext.zip
+          mkdir -p unpacked
+          unzip -q DnevnikDropsNext.zip -d unpacked
+          test -d unpacked/DnevnikDropsNext/Dnevnik.xcodeproj
+          cp -R unpacked/DnevnikDropsNext/. .
+
+      - name: Verify Xcode project
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project Dnevnik.xcodeproj
+
+      - name: Build unsigned IPA
+        run: ./scripts/build-ipa.sh
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DnevnikDrops-unsigned-IPA
+          path: dist/Dnevnik-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
