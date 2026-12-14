@@ -1448,9 +1448,10 @@ for config_id in ("11110000000000000000000E", "11110000000000000000000F"):
 
 import re
 if "111100000000000000000065 = {" not in project_text:
-    # Insert the two PBX objects immediately before the closing objects dictionary.
-    terminator = re.search(r"\\n[ \\t]*};[ \\t]*\\n[ \\t]*rootObject[ \\t]*=", project_text)
-    if terminator is None:
+    # The final dictionary close immediately precedes the PBX rootObject declaration.
+    root_marker = project_text.rfind("rootObject =")
+    terminator_index = project_text.rfind("};", 0, root_marker)
+    if root_marker < 0 or terminator_index < 0:
         raise SystemExit("Xcode PBX objects dictionary terminator not found")
     new_widget_embed_objects = """
 		111100000000000000000064 = {
@@ -1470,7 +1471,7 @@ if "111100000000000000000065 = {" not in project_text:
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 """
-    project_text = project_text[:terminator.start()] + new_widget_embed_objects + project_text[terminator.start():]
+    project_text = project_text[:terminator_index] + new_widget_embed_objects + project_text[terminator_index:]
 project_file.write_text(project_text, encoding="utf-8")
 
 # Share the App Group with the host app as well as the widget extension.
