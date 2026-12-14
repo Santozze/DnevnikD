@@ -394,4 +394,13 @@ if 'toolsVersion="23000"' not in text:
     text = text.replace('version="3.0" targetRuntime=', 'version="3.0" toolsVersion="23000" targetRuntime=', 1)
 storyboard.write_text(text, encoding="utf-8")
 
-print("Dnevnik UI redesign and storyboard fix applied.")
+# 8. Use the Xcode 16 lipo command syntax (input file precedes the operation).
+ipa_script = Path("scripts/build-ipa.sh")
+script_text = ipa_script.read_text(encoding="utf-8")
+old_lipo = 'xcrun lipo -verify_arch arm64 "$app/Dnevnik"'
+new_lipo = 'xcrun lipo "$app/Dnevnik" -verify_arch arm64'
+if old_lipo not in script_text:
+    raise SystemExit("Expected lipo verification command not found in scripts/build-ipa.sh")
+ipa_script.write_text(script_text.replace(old_lipo, new_lipo, 1), encoding="utf-8")
+
+print("Dnevnik UI redesign, storyboard fix, and IPA packaging fix applied.")
