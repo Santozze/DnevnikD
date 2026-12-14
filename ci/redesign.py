@@ -1384,4 +1384,118 @@ private struct MarkHistoryScreen: View {
 
 print("iOS manual grade history and restore support added.")
 
+
+
+# 12. Embed the existing WidgetKit extension in the main iOS application.
+project_file = ROOT / "Dnevnik.xcodeproj" / "project.pbxproj"
+project_text = project_file.read_text(encoding="utf-8")
+old_app_target = """\t\t111100000000000000000002 = {
+\t\t\tisa = PBXNativeTarget;
+\t\t\tbuildConfigurationList = 11110000000000000000000B;
+\t\t\tbuildPhases = (
+\t\t\t\t111100000000000000000007,
+\t\t\t\t111100000000000000000009,
+\t\t\t\t111100000000000000000008,
+\t\t\t);
+\t\t\tbuildRules = ();
+\t\t\tdependencies = ();
+"""
+new_app_target = """\t\t111100000000000000000002 = {
+\t\t\tisa = PBXNativeTarget;
+\t\t\tbuildConfigurationList = 11110000000000000000000B;
+\t\t\tbuildPhases = (
+\t\t\t\t111100000000000000000007,
+\t\t\t\t111100000000000000000009,
+\t\t\t\t111100000000000000000008,
+\t\t\t\t111100000000000000000042,
+\t\t\t);
+\t\t\tbuildRules = ();
+\t\t\tdependencies = (
+\t\t\t\t11110000000000000000004C,
+\t\t\t);
+"""
+if old_app_target not in project_text:
+    raise SystemExit("Main Dnevnik target structure not found; cannot safely attach widget extension")
+project_text = project_text.replace(old_app_target, new_app_target, 1)
+
+for config_id in ("11110000000000000000000E", "11110000000000000000000F"):
+    start = project_text.find(config_id + " = {")
+    if start < 0:
+        raise SystemExit(f"Main app build configuration {config_id} not found")
+    end = project_text.find("\n\t\t};", start)
+    if end < 0:
+        raise SystemExit(f"Main app build configuration {config_id} is malformed")
+    block = project_text[start:end]
+    required_settings = (
+        "CODE_SIGN_ENTITLEMENTS = Dnevnik/Dnevnik.entitlements;",
+        "DNEVNIK_WIDGET_GROUP = group.org.dnevnik.ios.widgets;",
+        'SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DNEVNIK_WIDGETS";'
+    )
+    if all(setting in block for setting in required_settings):
+        continue
+    anchor = "CODE_SIGN_STYLE = Automatic;"
+    if anchor not in block:
+        raise SystemExit(f"Signing settings anchor missing in {config_id}")
+    block = block.replace(
+        anchor,
+        anchor + """
+\t\t\t\tCODE_SIGN_ENTITLEMENTS = Dnevnik/Dnevnik.entitlements;
+\t\t\t\tDNEVNIK_WIDGET_GROUP = group.org.dnevnik.ios.widgets;
+\t\t\t\tSWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DNEVNIK_WIDGETS";""",
+        1
+    )
+    project_text = project_text[:start] + block + project_text[end:]
+
+project_file.write_text(project_text, encoding="utf-8")
+
+# Share the App Group with the host app as well as the widget extension.
+entitlements = ROOT / "Dnevnik" / "Dnevnik.entitlements"
+entitlements.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>com.apple.security.application-groups</key>
+    <array><string>group.org.dnevnik.ios.widgets</string></array>
+</dict></plist>
+""", encoding="utf-8")
+
+import plistlib
+app_info = ROOT / "Dnevnik" / "Info.plist"
+with app_info.open("rb") as stream:
+    app_info_data = plistlib.load(stream)
+app_info_data["DnevnikWidgetGroup"] = "group.org.dnevnik.ios.widgets"
+with app_info.open("wb") as stream:
+    plistlib.dump(app_info_data, stream, fmt=plistlib.FMT_BINARY, sort_keys=True)
+
+# Refuse to publish an IPA unless the existing widget extension is actually embedded.
+build_script = Path("scripts/build-ipa.sh")
+build_text = build_script.read_text(encoding="utf-8")
+old_checks = """test -x "$app/Dnevnik"
+xcrun lipo -verify_arch arm64 "$app/Dnevnik"
+"""
+new_checks = """test -x "$app/Dnevnik"
+extension="$app/PlugIns/NextLesson.appex"
+test -d "$extension"
+test -f "$extension/Info.plist"
+extension_executable="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$extension/Info.plist")"
+test -x "$extension/$extension_executable"
+xcrun lipo -verify_arch arm64 "$app/Dnevnik"
+"""
+if old_checks not in build_text:
+    raise SystemExit("IPA script app binary checks not found")
+build_text = build_text.replace(old_checks, new_checks, 1)
+old_archive_check = """grep -Fxq 'Payload/Dnevnik.app/Info.plist' "$work/entries"
+grep -Fxq 'Payload/Dnevnik.app/Dnevnik' "$work/entries"
+unzip -tq "$work/Dnevnik-unsigned.ipa"
+"""
+new_archive_check = """grep -Fxq 'Payload/Dnevnik.app/Info.plist' "$work/entries"
+grep -Fxq 'Payload/Dnevnik.app/Dnevnik' "$work/entries"
+grep -Fxq 'Payload/Dnevnik.app/PlugIns/NextLesson.appex/Info.plist' "$work/entries"
+unzip -tq "$work/Dnevnik-unsigned.ipa"
+"""
+if old_archive_check not in build_text:
+    raise SystemExit("IPA archive validation block not found")
+build_script.write_text(build_text.replace(old_archive_check, new_archive_check, 1), encoding="utf-8")
+
+print("iOS WidgetKit extension embedded and IPA validation now requires NextLesson.appex.")
+
 print("Dnevnik UI redesign, storyboard fix, and IPA packaging fix applied.")
