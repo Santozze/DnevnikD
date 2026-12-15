@@ -52,6 +52,8 @@ struct DiaryHome: View {
     @State private var selectedDay = SchoolCalendar.day()
     @State private var homeworkFilter = HomeworkFilter.active
     @AppStorage("markSort") private var markSort = "subject"
+    @AppStorage("esyd.onboarding.completed") private var onboardingCompleted = false
+    @State private var onboardingPage = 0
 
     @AppStorage("radial.list") private var listMode = false
     @State private var launching = true
@@ -138,6 +140,9 @@ struct DiaryHome: View {
         .overlay {
             if launching && !reduceMotion { DiaryLaunch().transition(.opacity).allowsHitTesting(false) }
         }
+        .overlay {
+            if !onboardingCompleted && !launching { onboardingOverlay.transition(.opacity) }
+        }
         .task {
             guard launching else { return }
             do { try await Task.sleep(nanoseconds: reduceMotion ? 1 : 1_180_000_000) } catch { return }
@@ -161,6 +166,47 @@ struct DiaryHome: View {
         .alert("EsyD", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button("Закрыть", role: .cancel) { store.error = nil }
         } message: { Text(store.error ?? "") }
+    }
+
+    private var onboardingOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.94).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 22) {
+                HStack { MorphingSymbol().frame(width: 34, height: 34); Text("EsyD").font(.title2.bold()); Spacer(); Text("НАЧАЛО").font(.caption2.monospaced()).foregroundStyle(DiaryPalette.secondary) }
+                Spacer(minLength: 8)
+                Text(onboardingPage == 0 ? "Твой школьный день — в одном месте." : ["", "Главный экран", "Домашние задания", "Расписание", "Оценки и история", "Моя школа и настройки"][onboardingPage])
+                    .font(.system(size: 32, weight: .bold, design: .rounded)).fixedSize(horizontal: false, vertical: true)
+                Text(onboardingPage == 0
+                     ? "Подключи школьный аккаунт, чтобы получать расписание, оценки и задания. Вход выполняется через официальный экран выбранной школьной системы."
+                     : ["", "Здесь собраны ближайший урок, важные дела и быстрые переходы к разделам.", "Создавай задания, указывай срок, отмечай выполнение и открывай материалы.", "Смотри уроки по дням, редактируй расписание и кабинеты.", "Добавляй оценки, следи за средним баллом и открывай историю изменений.", "В разделе «Моя школа» подключается аккаунт и обновляются школьные данные. Настройки оформления и резервные копии находятся в меню."][onboardingPage])
+                    .font(.body).foregroundStyle(DiaryPalette.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                HStack(spacing: 8) {
+                    ForEach(0..<6, id: \.self) { index in Capsule().fill(index == onboardingPage ? Color.white : Color.white.opacity(0.2)).frame(height: 4) }
+                }
+                if onboardingPage == 0 {
+                    Button { onboardingPage = 1; sheet = .school } label: {
+                        Text("Подключить школьный аккаунт").frame(maxWidth: .infinity).frame(height: 54)
+                    }.buttonStyle(MaterialAction(filled: true))
+                    Button("Сначала посмотреть приложение") { onboardingPage = 1 }
+                        .frame(maxWidth: .infinity).frame(height: 44)
+                } else {
+                    Button {
+                        if onboardingPage >= 5 { onboardingCompleted = true }
+                        else { withAnimation(.easeInOut(duration: 0.2)) { onboardingPage += 1 } }
+                    } label: {
+                        Text(onboardingPage == 5 ? "Начать работу" : "Далее").frame(maxWidth: .infinity).frame(height: 54)
+                    }.buttonStyle(MaterialAction(filled: true))
+                    Button("Пропустить обучение") { onboardingCompleted = true }
+                        .frame(maxWidth: .infinity).frame(height: 42)
+                }
+            }
+            .padding(26).frame(maxWidth: 560, maxHeight: 650)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(.white.opacity(0.15), lineWidth: 1))
+            .padding(20)
+        }
+        .zIndex(100)
     }
 
     private func masthead(_ day: Int) -> some View {
