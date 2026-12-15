@@ -274,3 +274,62 @@ internal suspend fun needsSchoolAttention(context:Context):Boolean = withContext
     } catch (e:CancellationException) { throw e }
     catch (e:Exception) { true }
 }
+
+
+@Composable
+private fun SchoolPortalWebLogin(login:PortalLogin,onCancel:()->Unit,onComplete:(PortalSession)->Unit,onError:(String)->Unit) {
+    var completed by remember(login) { mutableStateOf(false) }
+    var message by remember(login) { mutableStateOf("Откройте официальный сайт и завершите вход.") }
+    androidx.compose.ui.window.Dialog(onDismissRequest=onCancel,properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.92f).padding(12.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)) {
+            Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text(login.provider.title,modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                TextButton(onClick=onCancel){Text("Закрыть")}
+            }
+            Text(message,Modifier.padding(horizontal=14.dp),style=MaterialTheme.typography.bodySmall)
+            androidx.compose.ui.viewinterop.AndroidView(modifier=Modifier.fillMaxSize().weight(1f),factory={ ctx ->
+                android.webkit.WebView(ctx).apply {
+                    settings.javaScriptEnabled=true
+                    settings.domStorageEnabled=true
+                    settings.javaScriptCanOpenWindowsAutomatically=false
+                    settings.allowFileAccess=false
+                    settings.allowContentAccess=false
+                    settings.mixedContentMode=android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+                    webViewClient=object:android.webkit.WebViewClient(){
+                        override fun shouldOverrideUrlLoading(view:android.webkit.WebView?,request:android.webkit.WebResourceRequest?):Boolean {
+                            val url=request?.url?.toString() ?: return true
+                            if(login.provider!=SchoolProvider.MOSCOW && url.startsWith(login.provider.callback)){
+                                if(!completed){completed=true;try{onComplete(SchoolPortalAuth.finish(login,url))}
+                                    catch(e:Exception){completed=false;message=e.localizedMessage ?: "Не удалось завершить вход";onError(message)}}
+                                return true
+                            }
+                            val uri=android.net.Uri.parse(url)
+                            if(uri.scheme!="https") return true
+                            val host=uri.host ?: return true
+                            val allowed=when(login.provider){
+                                SchoolProvider.GOSUSLUGI -> host=="esia.gosuslugi.ru" || host.endsWith(".gosuslugi.ru") || host=="www.gosuslugi.ru"
+                                SchoolProvider.MOSREG -> host=="authedu.mosreg.ru" || host.endsWith(".mosreg.ru") || host.endsWith(".gosuslugi.ru")
+                                SchoolProvider.MOSCOW -> host=="school.mos.ru" || host.endsWith(".mos.ru") || host.endsWith(".mosreg.ru")
+                            }
+                            if(!allowed){message="Переход на сторонний сайт заблокирован.";onError(message);return true}
+                            val token=uri.getQueryParameter("token")
+                            if(login.provider!=SchoolProvider.GOSUSLUGI && !token.isNullOrBlank() && !completed){
+                                completed=true;onComplete(PortalSession(login.provider,token));return true
+                            }
+                            return false
+                        }
+                        override fun onPageFinished(view:android.webkit.WebView?,url:String?){
+                            super.onPageFinished(view,url)
+                            if(completed || login.provider==SchoolProvider.GOSUSLUGI || view==null)return
+                            val cookie=android.webkit.CookieManager.getInstance().getCookie(url ?: "") ?: return
+                            val session=SchoolPortalAuth.fromWebCookies(login.provider,cookie)
+                            if(session!=null){completed=true;onComplete(session)}
+                        }
+                    }
+                    loadUrl(login.url)
+                }
+            })
+        }
+    }
+}
