@@ -87,6 +87,31 @@ jobs:
               adb exec-out screencap -p > "screens/$size-$label.png"
             done
           done
+          # Only the disposable emulator gets this local persistence fixture.
+          adb shell am force-stop ru.santozze.dnevnik
+          python3 - <<'PY' > test-prefs.xml
+          import json,datetime,xml.etree.ElementTree as ET
+          names=['Алгебра','История','Биология','Литература','Химия']
+          tasks=[dict(id=str(i),subject=names[n],details='Страница '+str(i+5),due=str(datetime.date.today()+datetime.timedelta(days=n))) for i,n in enumerate([0,0,0,1,2,2,3,4])]
+          prefs=ET.Element('map')
+          ET.SubElement(prefs,'string',name='homework').text=json.dumps(tasks)
+          print(ET.tostring(prefs,encoding='unicode'))
+          PY
+          adb shell run-as ru.santozze.dnevnik mkdir -p shared_prefs
+          adb shell -T 'run-as ru.santozze.dnevnik sh -c "cat > shared_prefs/dnevnik_local_v1.xml"' < test-prefs.xml
+          adb shell am start -W -n ru.santozze.dnevnik/.MainActivity
+          sleep 7
+          adb exec-out screencap -p > screens/grid.png
+          adb shell uiautomator dump /sdcard/grid.xml
+          adb pull /sdcard/grid.xml screens/grid.xml
+          grep -q Алгебра screens/grid.xml
+          coords=$(python3 -c 'import re,xml.etree.ElementTree as ET; el=next(n for n in ET.parse("screens/grid.xml").iter() if n.get("text")=="Алгебра"); a,b,c,d=map(int,re.findall(r"\d+",el.get("bounds"))); print((a+c)//2,(b+d)//2)')
+          adb shell input tap $coords
+          sleep 3
+          adb exec-out screencap -p > screens/expanded.png
+          adb shell uiautomator dump /sdcard/expanded.xml
+          adb pull /sdcard/expanded.xml screens/expanded.xml
+          grep -q 'Страница 5' screens/expanded.xml
           adb shell dumpsys gfxinfo ru.santozze.dnevnik > screens/rendering.txt
           adb emu kill
       - uses: actions/upload-artifact@v4
