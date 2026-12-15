@@ -1,6 +1,8 @@
 package ru.santozze.dnevnik
 
 import android.os.Bundle
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.foundation.layout.*
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
