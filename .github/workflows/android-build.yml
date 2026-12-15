@@ -10,12 +10,25 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          name: EsyD-Android
-          run-id: 49387761194
-          github-token: ${{ github.token }}
-      - run: echo '489eeaf78a2a0273dacffdc175f20e2f375b3d73c27531f88f9ef8660d16b836  EsyD-2-debug.apk' | sha256sum -c -
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f -print -quit)
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" 'platforms;android-37.0' 'build-tools;36.0.0'
+      - run: gradle -p android-app --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - run: |
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk EsyD-1.0-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify EsyD-1.0-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging EsyD-1.0-debug.apk | grep application-label
+          sha256sum EsyD-1.0-debug.apk
+          grep '<testsuite ' android-app/app/build/test-results/testDebugUnitTest/*.xml
       - name: Check compact and large Android screens
         timeout-minutes: 12
         shell: bash
@@ -25,13 +38,16 @@ jobs:
           sdkmanager 'platform-tools' 'emulator' 'system-images;android-34;google_apis;x86_64'
           echo no | avdmanager create avd --name esyd --package 'system-images;android-34;google_apis;x86_64' --device pixel_5
           mkdir -p screens
-          sudo -E -g kvm "$ANDROID_HOME/emulator/emulator" -avd esyd -no-snapshot -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-metrics > emulator.log 2>&1 &
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd esyd -no-snapshot -no-window -no-audio -no-boot-anim -gpu swiftshader -no-metrics > emulator.log 2>&1 &
+          pid=$!
           for i in {1..100}; do
+            kill -0 "$pid" || { tail -60 emulator.log; exit 1; }
             if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
             sleep 3
           done
           adb devices
-          adb install EsyD-2-debug.apk || { tail -50 emulator.log; exit 1; }
+          adb install EsyD-1.0-debug.apk || { tail -50 emulator.log; exit 1; }
           adb shell input keyevent 82
           adb shell wm density 320
           for size in 720x1280 864x1872; do
@@ -43,6 +59,13 @@ jobs:
             adb shell uiautomator dump /sdcard/screen.xml
             adb pull /sdcard/screen.xml "screens/$size.xml"
             grep -q EsyD "screens/$size.xml"
+            for label in ДЗ Уроки Оценки; do
+              coords=$(python3 -c 'import sys,re,xml.etree.ElementTree as ET; el=next(n for n in ET.parse(sys.argv[1]).iter() if n.get("text")==sys.argv[2]); a,b,c,d=map(int,re.findall(r"\d+",el.get("bounds"))); print((a+c)//2,(b+d)//2)' "screens/$size.xml" "$label")
+              adb shell input tap $coords
+              sleep 2
+              adb shell pidof ru.santozze.dnevnik
+              adb exec-out screencap -p > "screens/$size-$label.png"
+            done
           done
           adb emu kill
       - uses: actions/upload-artifact@v4
