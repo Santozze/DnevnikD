@@ -55,6 +55,7 @@ struct DiaryHome: View {
 
     @AppStorage("radial.list") private var listMode = false
     @State private var launching = true
+    @State private var cityWarning = false
     @State private var editingHomework = false
     @State private var draftItem: Homework?
     @State private var draftOrigin: CGPoint?
@@ -70,7 +71,13 @@ struct DiaryHome: View {
             ZStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
-                        if tab == .wall { masthead(today) } else { heading }
+                        if tab == .wall {
+                            masthead(today)
+                            if cityWarning {
+                                Button("Проверить подключение школы  ↗") { sheet = .school }
+                                    .font(.subheadline).frame(minHeight:44)
+                            }
+                        } else { heading }
                         switch tab {
                         case .wall:
                             Group {
@@ -136,9 +143,13 @@ struct DiaryHome: View {
             do { try await Task.sleep(nanoseconds: reduceMotion ? 1 : 1_180_000_000) } catch { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { launching = false }
             presentShortcut()
+            if let city = CityAccount.saved() {
+                do { _ = try await city.profile() }
+                catch { if !Task.isCancelled { cityWarning = true } }
+            }
         }
         .tint(theme.accent)
-        .sheet(item: $sheet, onDismiss: presentShortcut) { navigationSheet($0) }
+        .sheet(item: $sheet, onDismiss: { cityWarning = false; presentShortcut() }) { navigationSheet($0) }
         .onAppear(perform: presentShortcut)
         .onOpenURL { url in
             if url == WidgetSnapshot.openLessons {
@@ -160,6 +171,10 @@ struct DiaryHome: View {
                     .font(.caption.weight(.medium)).foregroundStyle(DiaryPalette.secondary)
             }
             Spacer(minLength: 0)
+            Button { sheet = .school } label: {
+                Image(systemName: store.session != nil ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
+                    .font(.title3).frame(width:44,height:44)
+            }.accessibilityLabel("Моя школа")
             Button { sheet = .appearance } label: {
                 Image(systemName: "paintpalette").frame(width: 44, height: 44)
             }.accessibilityLabel("Оформление")
@@ -316,6 +331,7 @@ struct DiaryHome: View {
         }
         .tint(theme.accent)
         .presentationDragIndicator(.visible)
+        .presentationDetents([.large])
     }
 
     private var tabs: some View {
@@ -533,7 +549,7 @@ struct DiaryHome: View {
                             Text(SchoolCalendar.title(day, pattern: "d")).font(.headline)
                         }.frame(maxWidth: .infinity, minHeight: 55)
                          .foregroundStyle(selectedDay == day ? Color.black : Color.white)
-                         .background(selectedDay == day ? theme.accent : theme.surface, in: RoundedRectangle(cornerRadius: 15))
+                         .background(selectedDay == day ? theme.accent : Color.clear, in: Capsule())
                     }.buttonStyle(.plain)
                 }
             }
@@ -618,6 +634,13 @@ private struct LessonTimes: View {
             Text(SchoolCalendar.time(end)).foregroundStyle(DiaryPalette.secondary)
         }
         .font(.caption.monospacedDigit()).frame(minWidth: 46, alignment: .leading)
+        .padding(.trailing,14)
+        .overlay(alignment:.trailing) {
+            ZStack(alignment:.top) {
+                Capsule().fill(.white.opacity(0.24)).frame(width:1)
+                Circle().fill(.white).frame(width:7,height:7)
+            }.padding(.vertical,4)
+        }
     }
 }
 

@@ -79,7 +79,7 @@ private class SchoolVault(context:Context) {
     }
 }
 
-private fun profile(session:NetSchool.Session):String {
+private fun student(session:NetSchool.Session):Pair<Long,String> {
     val result=JSONObject(session.get("/webapi/student/diary/init"))
     val students=result.optJSONArray("students")
     val id=result.optString("currentStudentId").toLongOrNull()?.takeIf { it>0 }
@@ -87,9 +87,43 @@ private fun profile(session:NetSchool.Session):String {
         ?: error("No student")
     for(i in 0 until (students?.length() ?: 0)) {
         val student=students?.optJSONObject(i) ?: continue
-        if(student.optLong("studentId")==id) return student.optString("nickName").ifBlank { "Ученик" }
+        if(student.optLong("studentId")==id) return id to student.optString("nickName").ifBlank { "Ученик" }
     }
-    return "Ученик"
+    return id to "Ученик"
+}
+
+private fun profile(session:NetSchool.Session) = student(session).second
+
+private fun timetable(session:NetSchool.Session,offset:Int):List<String> {
+    val (id,_) = student(session)
+    val monday = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).plusWeeks(offset.toLong())
+    val year = runCatching { JSONObject(session.get("/webapi/years/current")).getLong("id") }.getOrNull()
+    val path = "/webapi/student/diary?studentId=$id&weekStart=$monday&weekEnd="+monday.plusDays(6)+
+        (year?.let { "&yearId=$it" } ?: "")+"&withLaAssigns=true&withPastMandatory=true"
+    return schoolWeek(JSONObject(session.get(path)))
+}
+
+internal fun schoolWeek(data:JSONObject):List<String> = buildList {
+    val days=data.getJSONArray("weekDays")
+    for(i in 0 until days.length()) {
+        val day=days.getJSONObject(i)
+        val lessons=day.optJSONArray("lessons") ?: continue
+        for(j in 0 until lessons.length()) {
+            val lesson=lessons.getJSONObject(j)
+            val title=lesson.optString("subjectName")
+            if(title.isBlank()) continue
+            val lines=mutableListOf(day.optString("date").take(10)+"  ·  "+lesson.optString("startTime").take(5),
+                title+"  "+lesson.optString("room",""))
+            val tasks=lesson.optJSONArray("assignments")
+            for(n in 0 until (tasks?.length() ?: 0)) {
+                val task=tasks?.optJSONObject(n) ?: continue
+                val mark=task.optJSONObject("mark")?.optString("mark")
+                if(!mark.isNullOrBlank() && mark!="null") lines.add("Оценка  "+mark)
+                if(task.optInt("typeId")==3) lines.add("ДЗ  "+task.optString("assignmentName"))
+            }
+            add(lines.joinToString("\n"))
+        }
+    }
 }
 
 @Composable
@@ -137,7 +171,26 @@ internal fun SchoolLink() {
     if(status.isNotEmpty()) Text(status)
     if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     else if(connected) {
-        Text("Профиль подтверждён. Дневник на устройстве ведётся отдельно.")
+        Text("Данные школы доступны для просмотра. Личные записи хранятся отдельно.")
+        var offset by remember { mutableIntStateOf(0) }
+        var rows by remember { mutableStateOf(emptyList<String>()) }
+        var note by remember { mutableStateOf("") }
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            listOf("Прошлая","Текущая","Следующая").forEachIndexed { index,title ->
+                FilterChip(selected=offset==index-1,onClick={offset=index-1},label={Text(title,style=MaterialTheme.typography.labelSmall)})
+            }
+        }
+        LaunchedEffect(offset) {
+            rows=emptyList()
+            note="Загружаем неделю…"
+            try {
+                rows=withContext(Dispatchers.IO) { timetable(requireNotNull(vault.load()),offset) }
+                note=if(rows.isEmpty()) "Нет уроков за эту неделю" else ""
+            } catch(e:CancellationException) { throw e }
+            catch(e:Exception) { note="Не удалось получить неделю. Обновите профиль." }
+        }
+        if(note.isNotEmpty()) Text(note)
+        rows.forEach { line -> Card(Modifier.fillMaxWidth()) { Text(line,Modifier.padding(14.dp)) } }
         TextButton(onClick={ connected=false; verify() }) { Text("Обновить профиль") }
     } else {
         Box {
@@ -189,4 +242,12 @@ internal fun SchoolLink() {
         OutlinedTextField(value,{ value=it.take(40); prefs.edit().putString(key,value).apply() },
             Modifier.fillMaxWidth(),singleLine=true,label={Text(title)})
     }
+}
+
+internal suspend fun needsSchoolAttention(context:Context):Boolean = withContext(Dispatchers.IO) {
+    try {
+        SchoolVault(context).load()?.let { profile(it) }
+        false
+    } catch (e:CancellationException) { throw e }
+    catch (e:Exception) { true }
 }

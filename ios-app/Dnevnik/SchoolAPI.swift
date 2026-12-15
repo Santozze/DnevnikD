@@ -454,14 +454,49 @@ struct CityAccount: Codable {
         }
         return try HTTP.object(data)
     }
-    func profile() async throws -> String {
+    func student() async throws -> (Int,String) {
         let obj = try await request(HTTP.session,"/webapi/student/diary/init")
         let children = obj.rows("students")
         var id = Int(obj.text("currentStudentId")) ?? 0
         if id <= 0 { id = Int(children.first?.text("studentId") ?? "") ?? 0 }
         guard id > 0 else { throw DiaryError.message("Нет профиля ученика") }
         let name = children.first { $0.text("studentId") == String(id) }?.text("nickName") ?? ""
-        return name.isEmpty ? "Ученик" : name
+        return (id, name.isEmpty ? "Ученик" : name)
+    }
+    func profile() async throws -> String {
+        let (_,name) = try await student()
+        return name
+    }
+
+    // Keep the external week separate from user edits and the existing school snapshot.
+    func timetable(_ offset:Int) async throws -> [String] {
+        let (id,_) = try await student()
+        let first = SchoolCalendar.monday(SchoolCalendar.day()) + 7*offset
+        let date = DateFormatter()
+        date.locale = Locale(identifier:"en_US_POSIX")
+        date.dateFormat = "yyyy-MM-dd"
+        var params = ["studentId":String(id), "weekStart":date.string(from:SchoolCalendar.date(first)),
+                      "weekEnd":date.string(from:SchoolCalendar.date(first+6))]
+        if let year = try? await request(HTTP.session,"/webapi/years/current"), !year.text("id").isEmpty {
+            params["yearId"] = year.text("id")
+        }
+        let path = "/webapi/student/diary?"+HTTP.form(params)
+        let data = try await request(HTTP.session,path+"&withLaAssigns=true&withPastMandatory=true")
+        guard data["weekDays"] != nil else { throw DiaryError.message("Нет ответа с расписанием") }
+        var rows: [String] = []
+        for day in data.rows("weekDays") {
+            for lesson in day.rows("lessons") where !lesson.text("subjectName").isEmpty {
+                let stamp = String(day.text("date").prefix(10))+"  ·  "+String(lesson.text("startTime").prefix(5))
+                var lines = [stamp,lesson.text("subjectName")+"  "+lesson.text("room")]
+                for task in lesson.rows("assignments") {
+                    let mark = task.object("mark").text("mark")
+                    if !mark.isEmpty && mark != "null" { lines.append("Оценка  "+mark) }
+                    if task.text("typeId") == "3" { lines.append("ДЗ  "+task.text("assignmentName")) }
+                }
+                rows.append(lines.joined(separator:"\n"))
+            }
+        }
+        return rows
     }
     static func login(_ server:String,_ school:String,_ user:String,_ password:String) async throws -> CityAccount {
         let client = URLSession(configuration:.ephemeral,delegate:HTTP.Redirects(),delegateQueue:nil)

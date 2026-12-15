@@ -302,7 +302,7 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
     var editingLesson by remember { mutableStateOf<Lesson?>(null) }
     var editingWeekday by remember { mutableStateOf(LocalDate.now().dayOfWeek.value) }
     var showLessonEditor by remember { mutableStateOf(false) }
-    var selectedTab by remember { mutableStateOf(AppTab.HOME) }
+    var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var tasks by remember { mutableStateOf(repository.loadHomework()) }
     var trashTasks by remember { mutableStateOf(repository.loadTrash()) }
     var grades by remember { mutableStateOf(repository.loadGrades()) }
@@ -310,13 +310,15 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
     var gradeHistory by remember { mutableStateOf(repository.loadGradeHistory()) }
     var showGradeHistory by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var showSchool by remember { mutableStateOf(false) }
+    var showSchool by rememberSaveable { mutableStateOf(false) }
+    var checkSchool by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { checkSchool=needsSchoolAttention(context) }
     var showTaskEditor by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<HomeworkItem?>(null) }
     var showGradeEditor by remember { mutableStateOf(false) }
     var editingGrade by remember { mutableStateOf<GradeRecord?>(null) }
     var showAssistant by remember { mutableStateOf(false) }
-    var selectedDay by remember { mutableStateOf(LocalDate.now().dayOfWeek.value) }
+    var selectedDay by rememberSaveable { mutableStateOf(LocalDate.now().dayOfWeek.value) }
 
     fun openTask(task: HomeworkItem?) {
         editingTask = task
@@ -410,6 +412,8 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
                 onOpenTask = ::openTask,
                 onEditGrade = ::openGrade,
                 onOpenSettings = { showSettings = true },
+                schoolWarning=checkSchool,
+                onSchool={checkSchool=false;showSchool=true},
                 onDay = { selectedDay = it; selectedTab = AppTab.LESSONS },
                 onTasks = { selectedTab = AppTab.HOMEWORK },
                 onGrades = { selectedTab = AppTab.GRADES },
@@ -466,8 +470,12 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
                     Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Box(Modifier.fillMaxWidth().height(78.dp).clip(RoundedCornerShape(18.dp))) {
+                        FlowBackground()
+                        Text("RADIAL FLOW   /   1.0",fontFamily=FontFamily.Monospace,modifier=Modifier.padding(12.dp),fontSize=11.sp)
+                    }
                     Text("Оформление", fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = !Glass.current, onClick = { setGlass(false) }, label = { Text("Material 3") })
                         FilterChip(selected = Glass.current, onClick = { setGlass(true) }, label = { Text("Liquid Glass") })
                     }
@@ -611,7 +619,15 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
             containerColor = Panel,
             icon = { MorphingSymbol(Modifier.size(27.dp)) },
             title = { Text("Ассистент") },
-            text = { Text("Экран ассистента пока не подключён в Android-версии. Контекстное оформление и место для него подготовлены.") },
+            text = {
+                Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.fillMaxWidth().height(90.dp).clip(RoundedCornerShape(18.dp))) {
+                        FlowBackground()
+                        Text("EsyD",modifier=Modifier.padding(16.dp),fontSize=21.sp)
+                    }
+                    Text("Ассистент на Android пока недоступен. Данные дневника не отправляются.")
+                }
+            },
             confirmButton = { TextButton(onClick = { showAssistant = false }) { Text("Понятно") } }
         )
     }
@@ -641,6 +657,8 @@ private fun HomeScreen(
     onOpenTask: (HomeworkItem?) -> Unit,
     onEditGrade: (GradeRecord) -> Unit,
     onOpenSettings: () -> Unit,
+    schoolWarning:Boolean,
+    onSchool:()->Unit,
     onDay: (Int) -> Unit,
     onTasks: () -> Unit,
     onGrades: () -> Unit,
@@ -671,11 +689,15 @@ private fun HomeScreen(
                 Text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru")))
                     .replaceFirstChar { it.uppercase(Locale("ru")) }, color = Muted, fontSize = 13.sp)
             }
+            androidx.compose.material3.IconButton(onClick=onSchool,modifier=Modifier.semantics { contentDescription="Моя школа" }) {
+                Text("◎",fontSize=24.sp)
+            }
             androidx.compose.material3.IconButton(onClick = onOpenSettings,
                 modifier = Modifier.clip(CircleShape).background(Raised).semantics { contentDescription = "Настройки EsyD" }) {
                 Text("⚙", fontSize = 23.sp)
             }
         }
+        if(schoolWarning) TextButton(onClick=onSchool) { Text("Проверить подключение школы  ↗") }
         LessonStatusCard(upcoming, current) { onDay(current?.weekday ?: upcoming?.lesson?.weekday ?: today.dayOfWeek.value) }
         WeekStrip(today.dayOfWeek.value, onDay)
         Row(Modifier.fillMaxWidth().clickable(onClick = onTasks).padding(vertical = 6.dp),
@@ -743,9 +765,11 @@ private fun LessonRow(lesson: Lesson, onClick: () -> Unit = {}) {
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(4.dp, 36.dp).clip(CircleShape).background(Mint))
-            Spacer(Modifier.width(10.dp))
-            Text("${lesson.start}\n${lesson.end}", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(lesson.start+"\n"+lesson.end,color=Muted,fontFamily=FontFamily.Monospace,fontSize=12.sp)
+            Box(Modifier.padding(start=10.dp).size(8.dp,39.dp),contentAlignment=Alignment.TopCenter) {
+                Box(Modifier.width(1.dp).fillMaxHeight().background(Muted.copy(.4f)))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White))
+            }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("${lesson.number}. ${lesson.subject}", color = Color.White, fontWeight = FontWeight.SemiBold)

@@ -486,6 +486,15 @@ struct DiarySettings: View {
 
     var body: some View {
         Form {
+            Section {
+                ZStack(alignment:.leading) {
+                    FlowBackground(busy:store.syncing)
+                    VStack(alignment:.leading,spacing:4) {
+                        Text("EsyD").font(.title.bold())
+                        Text("RADIAL FLOW   /   1.0").font(.caption.monospaced()).tracking(1)
+                    }.padding()
+                }.frame(height:100).listRowInsets(EdgeInsets())
+            }
             Section("Приложение") {
                 NavigationLink { AppearanceScreen() } label: { Label("Оформление", systemImage: "paintpalette") }
                 NavigationLink { AssistantScreen() } label: { Label("Ассистент", systemImage: "sparkles") }

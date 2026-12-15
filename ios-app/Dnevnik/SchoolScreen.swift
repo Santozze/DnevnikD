@@ -410,6 +410,9 @@ private struct CityProfile: View {
     @State private var status = ""
     @State private var busy = false
     @State private var linked = false
+    @State private var week = 0
+    @State private var rows: [String] = []
+    @State private var weekStatus = ""
     @State private var operation: Task<Void,Never>?
     @AppStorage("radial.class") private var grade = ""
     @AppStorage("radial.group") private var subgroup = ""
@@ -421,7 +424,7 @@ private struct CityProfile: View {
                 if busy { ProgressView() }
                 if !status.isEmpty { Text(status) }
                 if linked {
-                    Text("Подключён профиль. Расписание и оценки этого источника не импортируются.").font(.caption)
+                    Text("Данные школы доступны для просмотра. Личные записи хранятся отдельно.").font(.caption)
                     Button("Обновить профиль") { verify() }
                 } else if !busy {
                     Picker("Регион",selection:$region) {
@@ -462,6 +465,27 @@ private struct CityProfile: View {
                     Button("Отвязать на устройстве") {
                         run { try Secrets.set(CityAccount.key,nil); linked = false; user = ""; reset() }
                     }
+                }
+            }
+            if linked {
+                Section("Дневник школы") {
+                    Picker("Неделя",selection:$week) {
+                        Text("Прошлая").tag(-1)
+                        Text("Текущая").tag(0)
+                        Text("Следующая").tag(1)
+                    }.pickerStyle(.segmented)
+                    if !weekStatus.isEmpty { Text(weekStatus).font(.caption) }
+                    ForEach(rows.indices,id:\.self) { i in Text(rows[i]).font(.subheadline) }
+                }.task(id:week) {
+                    rows = []
+                    weekStatus = "Загружаем неделю…"
+                    guard let account = CityAccount.saved() else { return }
+                    do {
+                        let result = try await account.timetable(week)
+                        try Task.checkCancellation()
+                        rows = result
+                        weekStatus = rows.isEmpty ? "Нет уроков за эту неделю" : ""
+                    } catch { if !Task.isCancelled { weekStatus = "Не удалось получить неделю. Обновите профиль." } }
                 }
             }
             Section("Личные пометки на этом устройстве") {
