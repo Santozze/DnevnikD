@@ -295,11 +295,35 @@ private fun SchoolPortalWebLogin(login:PortalLogin,onCancel:()->Unit,onComplete:
                 android.webkit.WebView(ctx).apply {
                     settings.javaScriptEnabled=true
                     settings.domStorageEnabled=true
-                    settings.javaScriptCanOpenWindowsAutomatically=false
+                    // ESIA / Госуслуги rely on cross-site cookies and may open an auth
+                    // step in a new window. Keep navigation inside this verified WebView.
+                    settings.javaScriptCanOpenWindowsAutomatically=true
+                    settings.setSupportMultipleWindows(true)
                     settings.allowFileAccess=false
                     settings.allowContentAccess=false
                     settings.mixedContentMode=android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+                    val cookieManager=android.webkit.CookieManager.getInstance()
+                    cookieManager.setAcceptCookie(true)
+                    cookieManager.setAcceptThirdPartyCookies(this,true)
+                    webChromeClient=object:android.webkit.WebChromeClient(){
+                        override fun onCreateWindow(view:android.webkit.WebView?,isDialog:Boolean,isUserGesture:Boolean,resultMsg:android.os.Message?):Boolean {
+                            val transport=resultMsg?.obj as? android.webkit.WebView.WebViewTransport ?: return false
+                            val popup=android.webkit.WebView(ctx)
+                            popup.settings.javaScriptEnabled=true
+                            popup.settings.domStorageEnabled=true
+                            popup.webViewClient=object:android.webkit.WebViewClient(){
+                                override fun shouldOverrideUrlLoading(popupView:android.webkit.WebView?,request:android.webkit.WebResourceRequest?):Boolean {
+                                    val target=request?.url?.toString() ?: return true
+                                    this@apply.loadUrl(target)
+                                    popupView?.destroy()
+                                    return true
+                                }
+                            }
+                            transport.webView=popup
+                            resultMsg.sendToTarget()
+                            return true
+                        }
+                    }
                     webViewClient=object:android.webkit.WebViewClient(){
                         override fun shouldOverrideUrlLoading(view:android.webkit.WebView?,request:android.webkit.WebResourceRequest?):Boolean {
                             val url=request?.url?.toString() ?: return true
@@ -322,6 +346,20 @@ private fun SchoolPortalWebLogin(login:PortalLogin,onCancel:()->Unit,onComplete:
                                 completed=true;onComplete(PortalSession(login.provider,token));return true
                             }
                             return false
+                        }
+                        override fun onReceivedError(view:android.webkit.WebView?,request:android.webkit.WebResourceRequest?,error:android.webkit.WebResourceError?){
+                            super.onReceivedError(view,request,error)
+                            if(request?.isForMainFrame==true && !completed){
+                                message="Не удалось загрузить страницу входа. Проверьте интернет и повторите попытку."
+                                onError(message)
+                            }
+                        }
+                        override fun onReceivedHttpError(view:android.webkit.WebView?,request:android.webkit.WebResourceRequest?,response:android.webkit.WebResourceResponse?){
+                            super.onReceivedHttpError(view,request,response)
+                            if(request?.isForMainFrame==true && !completed && response!=null && response.statusCode>=400){
+                                message="Портал вернул ошибку HTTP ${response.statusCode}. Попробуйте позже."
+                                onError(message)
+                            }
                         }
                         override fun onPageFinished(view:android.webkit.WebView?,url:String?){
                             super.onPageFinished(view,url)
