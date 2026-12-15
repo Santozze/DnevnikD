@@ -2,7 +2,11 @@ import SwiftUI
 import UIKit
 
 enum SurfaceStyle: String, Codable, CaseIterable {
-    case material = "Material 3", glass = "Стекло", matrix = "Матрица"
+    case material = "EsyD"
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        self = .material // migrate saved Glass/Matrix themes without resetting other preferences
+    }
 }
 
 enum DiaryTypeface: String, Codable, CaseIterable {
@@ -59,12 +63,10 @@ final class DiaryAppearance: ObservableObject {
         return Color(white:0.72+settings.hue*0.19+settings.saturation*0.12)
     }
     var accentContainer: Color { accent.opacity(0.24) }
-    var surface: Color { tone(settings.surface == .glass ? 0.24 : 0.18) }
+    var surface: Color { tone(0.18) }
     var raised: Color { tone(0.26) }
     var background: LinearGradient {
-        let colors: [Color] = settings.surface == .glass && settings.tintSurfaces
-            ? [Color(white: 0.327), tone(0.13), Color(white: 0.236), tone(0.09)]
-            : [tone(0.11), tone(0.075)]
+        let colors: [Color] = [tone(0.11), tone(0.075)]
         return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
     func tone(_ brightness: Double) -> Color {
@@ -111,9 +113,9 @@ struct AppearanceScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 preview
-                group("Дизайн-система") {
-                    DiarySegments(selection: theme.binding(\.surface), values: SurfaceStyle.allCases.map { ($0, $0 == .glass ? "Liquid Glass" : $0.rawValue) }, label: "Дизайн-система")
-                    Toggle("Светлее поверхности", isOn: theme.binding(\.tintSurfaces))
+                group("Интерфейс") {
+                    Text("Единый стиль EsyD · аккуратные поверхности, чёткая типографика и плавная навигация.")
+                        .font(.subheadline).foregroundStyle(DiaryPalette.secondary)
                 }
                 group("Акцент") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 43))], spacing: 6) {
@@ -184,7 +186,7 @@ struct AppearanceScreen: View {
             }.frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 6) {
                 Text("EsyD").font(.system(.title, design: theme.settings.typeface.design).bold())
-                Text((theme.settings.surface == .glass ? "Liquid Glass" : theme.settings.surface.rawValue) + " · " + theme.settings.typeface.rawValue)
+                Text("Единый стиль · " + theme.settings.typeface.rawValue)
                     .font(.subheadline).foregroundStyle(DiaryPalette.secondary)
             }
         }.diaryCard(radius: 26)
