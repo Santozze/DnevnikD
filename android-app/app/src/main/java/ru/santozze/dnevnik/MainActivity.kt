@@ -1,6 +1,12 @@
 package ru.santozze.dnevnik
 
 import android.os.Bundle
+import androidx.compose.foundation.layout.*
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -84,16 +90,16 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val Night = Color(0xFF131123)
-private val Muted = Color(0xFFC8C6D9)
-private val Blue = Color(0xFFA8C9FF)
+private val Night = Color(0xFF080808)
+private val Muted = Color(0xFFC9C9C9)
+private val Blue = Color(0xFFD4D4D4)
 private val Glass = androidx.compose.runtime.compositionLocalOf { false }
-private val Panel: Color @Composable get() = if (Glass.current) Color(0xFF202A41) else Color(0xFF252239)
-private val Raised: Color @Composable get() = if (Glass.current) Color(0xFF354D68) else Color(0xFF403454)
-private val Mint: Color @Composable get() = if (Glass.current) Color(0xFFA0F2F1) else Color(0xFFFFB47E)
-private val Tile: Color @Composable get() = if (Glass.current) Color(0x773D5270) else Panel
+private val Panel: Color @Composable get() = if (Glass.current) Color(0xFF1E1E1E) else Color(0xFF171717)
+private val Raised: Color @Composable get() = if (Glass.current) Color(0xFF4A4A4A) else Color(0xFF3C3C3C)
+private val Mint: Color @Composable get() = if (Glass.current) Color(0xFFEDEDED) else Color(0xFFF4F4F4)
+private val Tile: Color @Composable get() = if (Glass.current) Color(0x77505050) else Panel
 private val rim: BorderStroke? @Composable get() = if (Glass.current)
-    BorderStroke(1.dp, Brush.linearGradient(listOf(Color(0x88FFFFFF), Color(0x08FFFFFF), Color(0x4478ECEE))))
+    BorderStroke(1.dp, Brush.linearGradient(listOf(Color(0x88FFFFFF), Color(0x08FFFFFF), Color(0x44CACACA))))
     else null
 
 class MainActivity : ComponentActivity() {
@@ -123,22 +129,18 @@ private fun EsyDIntro() {
     var finished by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
-            progress.animateTo(1f, androidx.compose.animation.core.tween(580))
+            progress.animateTo(1f, androidx.compose.animation.core.tween(1340,easing=LinearEasing))
         }
         finished = true
     }
     if (!finished) Box(Modifier.fillMaxSize().graphicsLayer {
-        alpha = ((1f - progress.value) * 5).coerceIn(0f, 1f)
+        alpha = ((1f - progress.value) * 8).coerceIn(0f, 1f)
     }.background(Color.Black).clickable { finished = true }, contentAlignment = Alignment.Center) {
-        Text("EsyD", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.graphicsLayer {
-                translationX = 40.dp.toPx()
-                alpha = progress.value
-            })
-        Image(painterResource(R.drawable.esyd), null, Modifier.size(87.dp).graphicsLayer {
-            translationX = -55.dp.toPx() * progress.value
-            rotationZ = -8f * (1f - progress.value)
-        })
+        Column(horizontalAlignment = Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(24.dp)) {
+            MorphingSymbol(Modifier.size(124.dp)) { (progress.value*1.15f).coerceAtMost(1f) }
+            Text("EsyD", fontSize=23.sp,letterSpacing=4.sp,color=Color.White,fontWeight=FontWeight.Bold,
+                modifier=Modifier.graphicsLayer { alpha=((progress.value-.6f)*4).coerceIn(0f,1f) })
+        }
     }
 }
 
@@ -219,7 +221,13 @@ private fun refreshScheduleWidget(context: android.content.Context) {
 private fun EsyDTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Mint,
+            primary = Mint, primaryContainer=Raised,onPrimaryContainer=Mint,
+            onSecondary=Night,tertiary=Muted,onTertiary=Night,tertiaryContainer=Raised,onTertiaryContainer=Mint,
+            surfaceTint=Color.White,outline=Muted,outlineVariant=Raised,
+            surfaceContainer=Panel,surfaceContainerHigh=Raised,surfaceContainerHighest=Raised,
+            surfaceContainerLow=Panel,surfaceContainerLowest=Night,surfaceBright=Raised,surfaceDim=Night,
+            inverseSurface=Mint,inverseOnSurface=Night,inversePrimary=Panel,
+            error=Color.White,onError=Night,errorContainer=Raised,onErrorContainer=Color.White,
             secondary = Blue,
             secondaryContainer = Raised,
             onSecondaryContainer = Mint,
@@ -231,6 +239,10 @@ private fun EsyDTheme(content: @Composable () -> Unit) {
             onBackground = Color.White,
             onSurface = Color.White
         ),
+        shapes=Shapes(small=RoundedCornerShape(14.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp)),
+        typography=Typography().let { it.copy(
+            labelLarge=it.labelLarge.copy(fontFamily=FontFamily.Monospace),
+            titleLarge=it.titleLarge.copy(fontWeight=FontWeight.Bold,letterSpacing=(-.6).sp)) },
         content = content
     )
 }
@@ -342,9 +354,10 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
         refreshScheduleWidget(context)
     }
 
+    androidx.activity.compose.BackHandler(enabled=showSchool) { showSchool=false }
     Scaffold(
         modifier = Modifier.background(Brush.linearGradient(
-            if (Glass.current) listOf(Color(0xFF373065), Color(0xFF121C32), Color(0xFF403566), Color(0xFF132D39))
+            if (Glass.current) listOf(Color(0xFF3A3A3A), Color(0xFF1C1C1C), Color(0xFF404040), Color(0xFF272727))
             else listOf(Night, Night)
         )),
         containerColor = Color.Transparent,
@@ -362,22 +375,32 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
             ) { Text("+", fontSize = 28.sp, fontWeight = FontWeight.Bold) }
         },
         bottomBar = {
-            NavigationBar(modifier = Modifier.padding(horizontal = 10.dp).clip(RoundedCornerShape(22.dp)),
-                containerColor = if (Glass.current) Panel.copy(alpha = 0.72f) else Panel, contentColor = Color.White) {
-                AppTab.values().forEach { tab ->
-                    NavigationBarItem(
-                        selected = selectedTab == tab && !showSchool,
-                        onClick = { selectedTab = tab; showSchool = false },
-                        icon = { Text(tab.symbol, fontSize = 21.sp, fontWeight = FontWeight.Bold) },
-                        label = { Text(tab.title, fontWeight = FontWeight.SemiBold) }
-                    )
+            BoxWithConstraints(Modifier.navigationBarsPadding().padding(horizontal=14.dp,vertical=6.dp)
+                .fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Panel).padding(4.dp)) {
+                val slot = maxWidth/4
+                val x by animateDpAsState(slot*selectedTab.ordinal,spring(dampingRatio=.82f),label="Morphing Navigation")
+                if(!showSchool) Box(Modifier.offset(x=x).width(slot).height(52.dp).clip(CircleShape).background(Mint))
+                Row {
+                    AppTab.entries.forEach { tab ->
+                        val active = tab==selectedTab && !showSchool
+                        val ink by animateColorAsState(if(active) Night else Color.White,label="Tab ink")
+                        Column(Modifier.width(slot).height(52.dp).clip(CircleShape).clickable {
+                            selectedTab=tab
+                            showSchool=false
+                        }.semantics { selected=active },horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.Center) {
+                            Text(tab.symbol,color=ink,fontSize=18.sp,lineHeight=20.sp)
+                            Text(tab.title,color=ink,fontSize=11.sp,lineHeight=15.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
         }
     ) { inset ->
-        if (showSchool) {
+        Crossfade(targetState=if(showSchool) null else selectedTab, animationSpec=tween(220),label="Flow Transition") { route ->
+        if (route==null) {
             MySchoolScreen(onBack = { showSchool = false }, modifier = Modifier.padding(inset))
-        } else when (selectedTab) {
+        } else when (route) {
             AppTab.HOME -> HomeScreen(
                 tasks = tasks,
                 grades = grades,
@@ -429,10 +452,12 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
         }
     }
 
+    }
     if (showSettings) {
         AlertDialog(
             onDismissRequest = { showSettings = false },
             containerColor = Panel,
+            icon = { MorphingSymbol(Modifier.size(27.dp)) },
             title = { Text("Настройки EsyD", fontWeight = FontWeight.Bold) },
             text = {
                 Column(
@@ -445,7 +470,7 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
                         FilterChip(selected = Glass.current, onClick = { setGlass(true) }, label = { Text("Liquid Glass") })
                     }
                     Text("Моя школа", fontWeight = FontWeight.SemiBold)
-                    Text("Подключение и синхронизация с электронным дневником ещё не реализованы в Android-версии.", color = Muted)
+                    Text("Подключите профиль «Сетевого города» в разделе «Моя школа».", color = Muted)
                     Text("Расписание хранится на устройстве. Подключение школьной синхронизации ещё не настроено.", color = Muted)
                     Divider(color = Muted.copy(alpha = 0.18f))
                     Text("Резервные копии", fontWeight = FontWeight.SemiBold)
@@ -526,6 +551,7 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
                 pendingBackup = null
             },
             containerColor = Panel,
+            icon = { MorphingSymbol(Modifier.size(27.dp)) },
             title = { Text("Восстановить резервную копию?") },
             text = {
                 Text(
@@ -581,6 +607,7 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
         AlertDialog(
             onDismissRequest = { showAssistant = false },
             containerColor = Panel,
+            icon = { MorphingSymbol(Modifier.size(27.dp)) },
             title = { Text("Ассистент") },
             text = { Text("Экран ассистента пока не подключён в Android-версии. Контекстное оформление и место для него подготовлены.") },
             confirmButton = { TextButton(onClick = { showAssistant = false }) { Text("Понятно") } }
@@ -595,7 +622,7 @@ private fun ScreenColumn(
 ) {
     Column(
         modifier = modifier
-            .fillMaxSize()
+            .fillMaxSize().imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp).padding(bottom = 78.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -635,7 +662,10 @@ private fun HomeScreen(
     ScreenColumn(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("EsyD", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                    MorphingSymbol(Modifier.size(25.dp))
+                    Text("EsyD",fontSize=29.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+                }
                 Text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru")))
                     .replaceFirstChar { it.uppercase(Locale("ru")) }, color = Muted, fontSize = 13.sp)
             }
@@ -644,38 +674,22 @@ private fun HomeScreen(
                 Text("⚙", fontSize = 23.sp)
             }
         }
-        WeekStrip(today.dayOfWeek.value, onDay)
         LessonStatusCard(upcoming, current) { onDay(current?.weekday ?: upcoming?.lesson?.weekday ?: today.dayOfWeek.value) }
+        WeekStrip(today.dayOfWeek.value, onDay)
         Row(Modifier.fillMaxWidth().clickable(onClick = onTasks).padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text("Задания", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("Все  ·  " + active.size + "   ›", color = Mint, fontWeight = FontWeight.Bold)
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Tile)) {
-            if (active.isEmpty()) TextButton(onClick = { onOpenTask(null) }, modifier = Modifier.fillMaxWidth()) {
-                Text("＋  Добавить задание")
-            }
-            active.take(3).forEachIndexed { index, task ->
-                if (index > 0) Divider(color = Muted.copy(alpha = 0.16f))
-                Row(Modifier.fillMaxWidth().clickable { onOpenTask(task) }.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(if (task.due < today.toString()) Color(0xFFFF908C) else Mint))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(task.subject, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(task.details.ifBlank { "Материалы" }, color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(runCatching { LocalDate.parse(task.due).format(DateTimeFormatter.ofPattern("d MMM", Locale("ru"))) }.getOrDefault("—"),
-                        color = Mint, fontSize = 12.sp)
-                }
-            }
-        }
+        if(active.isEmpty()) TextButton(onClick={ onOpenTask(null) },modifier=Modifier.fillMaxWidth()) {
+            Text("＋  Добавить задание")
+        } else OrganicHomework(active,true) { task -> HomeworkListCard(task) { onOpenTask(task) } }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Tile)
             .clickable(onClick = onGrades).padding(14.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("Оценки", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             grades.sortedByDescending { it.date }.take(3).forEach { mark ->
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF9DF1CE))
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFD3D3D3))
                     .clickable { onEditGrade(mark) }.semantics { contentDescription = mark.subject }, contentAlignment = Alignment.Center) {
                     Text(mark.value, color = Night, fontWeight = FontWeight.Bold, maxLines = 1, fontSize = 14.sp)
                 }
@@ -711,7 +725,7 @@ private fun GradeCard(item: GradeRecord, onClick: () -> Unit = {}) {
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(16.dp))
                     .background(Mint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center
-            ) { Text(item.value, color = Color(0xFF9DF1CE), fontWeight = FontWeight.ExtraBold, fontSize = 22.sp) }
+            ) { Text(item.value, color = Color(0xFFD3D3D3), fontWeight = FontWeight.ExtraBold, fontSize = 22.sp) }
         }
     }
 }
@@ -727,7 +741,7 @@ private fun LessonRow(lesson: Lesson, onClick: () -> Unit = {}) {
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(4.dp, 36.dp).clip(CircleShape).background(Color(lesson.colorHex)))
+            Box(Modifier.size(4.dp, 36.dp).clip(CircleShape).background(Mint))
             Spacer(Modifier.width(10.dp))
             Text("${lesson.start}\n${lesson.end}", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(10.dp))
@@ -765,14 +779,7 @@ private fun HomeworkScreen(
     }
     val visible = HomeworkQuery.filterAndSort(baseItems, search, sort)
     ScreenColumn(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text("EsyD  /  02", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Text("Задания", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.weight(1f))
-            Text("${visible.size}", color = Mint, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        }
+        FlowTitle("02","Задания",visible.size.toString())
         Text("${tasks.count { !it.done }} осталось выполнить · ${trash.size} в корзине", color = Muted)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf("Активные", "Все", "Готово", "Корзина").forEach { option ->
@@ -818,7 +825,11 @@ private fun HomeworkScreen(
                 )
             }
         } else {
-            visible.groupBy { it.due }.forEach { (due, items) ->
+            var listMode by rememberSaveable { mutableStateOf(false) }
+            val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
+            if(!largeText) TextButton(onClick={listMode=!listMode}) { Text(if(listMode) "По предметам" else "Список по датам") }
+            if(!listMode && !largeText) OrganicHomework(visible,false) { task -> HomeworkListCard(task) { onOpenTask(task) } }
+            else visible.groupBy { it.due }.forEach { (due, items) ->
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(dueLabel(due).uppercase(Locale("ru")), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
@@ -835,13 +846,14 @@ private fun HomeworkScreen(
         AlertDialog(
             onDismissRequest = { purgeCandidate = null },
             containerColor = Panel,
+            icon = { MorphingSymbol(Modifier.size(27.dp)) },
             title = { Text("Удалить навсегда?") },
             text = { Text("«${task.subject}» будет удалено без возможности восстановления.", color = Muted) },
             confirmButton = {
                 TextButton(onClick = {
                     onPurgeTask(task.id)
                     purgeCandidate = null
-                }) { Text("Удалить навсегда", color = Color(0xFFFF9A9A)) }
+                }) { Text("Удалить навсегда", color = Color(0xFFB8B8B8)) }
             },
             dismissButton = { TextButton(onClick = { purgeCandidate = null }) { Text("Отмена") } }
         )
@@ -866,7 +878,7 @@ private fun TrashHomeworkCard(
             Text("Удалено · ${dueLabel(task.due)}", color = Muted, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton(onClick = onRestore) { Text("Восстановить") }
-                TextButton(onClick = onPurge) { Text("Удалить навсегда", color = Color(0xFFFF9A9A)) }
+                TextButton(onClick = onPurge) { Text("Удалить навсегда", color = Color(0xFFB8B8B8)) }
             }
         }
     }
@@ -883,7 +895,7 @@ private fun LessonsScreen(
 ) {
     val dayLessons = ScheduleRules.forWeekday(lessons, selectedDay)
     ScreenColumn(modifier) {
-        Text("Расписание", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        FlowTitle("03","Расписание",dayLessons.size.toString())
         WeekStrip(selectedDay, onDay)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -937,11 +949,13 @@ private fun GradesScreen(
     val required = GradeMath.requiredBestMarks(grades, target, scale)
     val ordered = if (grouping == "По датам") grades.sortedByDescending { it.date } else grades.sortedWith(compareBy<GradeRecord> { it.subject.lowercase(Locale("ru")) }.thenByDescending { it.date })
     ScreenColumn(modifier) {
-        Text("EsyD  /  04", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text("Оценки", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryTile("Записей", grades.size.toString(), Modifier.weight(1f))
-            SummaryTile("Средний балл", scale.formatAverage(average), Modifier.weight(1f))
+        FlowTitle("04","Оценки",grades.size.toString())
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Panel)) {
+            FlowBackground()
+            Column(Modifier.padding(18.dp)) {
+                Text("СРЕДНИЙ БАЛЛ",fontSize=11.sp,letterSpacing=2.sp)
+                Text(scale.formatAverage(average),fontSize=38.sp,fontFamily=FontFamily.Monospace)
+            }
         }
         TextButton(onClick = onOpenHistory) {
             Text("История изменений оценок")
@@ -1004,26 +1018,18 @@ private fun GradesScreen(
 @Composable
 private fun LessonStatusCard(upcoming: ru.santozze.dnevnik.data.UpcomingLesson?, current: Lesson?, onClick: () -> Unit) {
     val lesson = current ?: upcoming?.lesson
-    val glass = Glass.current
-    val ink = if (glass) Color.White else Night
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-        .background(Brush.linearGradient(if (glass) listOf(Color(0x99446784), Color(0x77564980))
-            else listOf(Color(0xFFFFD8AB), Color(0xFFFFB47E))))
-        .clickable(onClick = onClick).padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
+    val ink = Color.White
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Panel)
+        .border(1.dp,Color.White.copy(.18f),RoundedCornerShape(26.dp)).clickable(onClick=onClick)) {
+        FlowBackground()
+        Row(Modifier.fillMaxWidth().heightIn(min=128.dp).padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (current != null) "Идёт урок" else upcoming?.let { ScheduleRules.dateLabel(it.daysUntil) } ?: "Сегодня уроков нет",
                 color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(lesson?.subject ?: "Расписание", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(lesson?.let { it.start + " – " + it.end + if (it.room.isBlank()) "" else " · каб. " + it.room } ?: "Открыть уроки  ↗", color = ink, fontSize = 14.sp)
         }
-        Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
-            listOf(Color(0xFF70E4B8), Color(0xFFB88CFF), Color(0xFFFFF3DF)).forEachIndexed { i, color ->
-                Box(Modifier.graphicsLayer { translationX = ((i-1)*8).dp.toPx() }.rotate((i-1)*17f - 4f)
-                    .width(48.dp).height(60.dp).clip(RoundedCornerShape(10.dp)).background(color),
-                    contentAlignment = Alignment.Center) {
-                    if (i == 2) Text("✓", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Night)
-                }
-            }
+        Spacer(Modifier.width(72.dp))
         }
     }
 }
@@ -1107,6 +1113,7 @@ private fun TaskEditorDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Panel,
+        icon = { MorphingSymbol(Modifier.size(27.dp)) },
         title = { Text(task?.let { "Изменить задание" } ?: "Новое задание", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -1166,7 +1173,7 @@ private fun TaskEditorDialog(
         },
         dismissButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (task != null) TextButton(onClick = { onDelete(task.id) }) { Text("В корзину", color = Color(0xFFFFC078)) }
+                if (task != null) TextButton(onClick = { onDelete(task.id) }) { Text("В корзину", color = Color(0xFFC8C8C8)) }
                 TextButton(onClick = onDismiss) { Text("Отмена") }
             }
         }
@@ -1204,6 +1211,7 @@ private fun LessonEditorDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Panel,
+        icon = { MorphingSymbol(Modifier.size(27.dp)) },
         title = { Text(if (lesson == null) "Новый урок" else "Изменить урок", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -1221,7 +1229,7 @@ private fun LessonEditorDialog(
                 OutlinedTextField(value = room, onValueChange = { room = it }, label = { Text("Кабинет") }, singleLine = true)
                 OutlinedTextField(value = teacher, onValueChange = { teacher = it }, label = { Text("Преподаватель") }, singleLine = true)
                 if (!valid && (subject.isNotBlank() || start.isNotBlank() || end.isNotBlank())) {
-                    Text("Проверь предмет, номер и время. Конец урока должен быть позже начала.", color = Color(0xFFFF9A9A), fontSize = 11.sp)
+                    Text("Проверь предмет, номер и время. Конец урока должен быть позже начала.", color = Color(0xFFB8B8B8), fontSize = 11.sp)
                 }
                 val weekdayLabel = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс").getOrElse(weekday - 1) { "—" }
                 Text("День: $weekdayLabel", color = Muted, fontSize = 11.sp)
@@ -1233,7 +1241,7 @@ private fun LessonEditorDialog(
         dismissButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (lesson != null) TextButton(onClick = { onDelete(lesson) }) {
-                    Text("Удалить", color = Color(0xFFFF9A9A))
+                    Text("Удалить", color = Color(0xFFB8B8B8))
                 }
                 TextButton(onClick = onDismiss) { Text("Отмена") }
             }
@@ -1267,6 +1275,7 @@ private fun GradeEditorDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Panel,
+        icon = { MorphingSymbol(Modifier.size(27.dp)) },
         title = { Text(if (grade == null) "Новая оценка" else "Изменить оценку", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1288,7 +1297,7 @@ private fun GradeEditorDialog(
                     Text("Вес оценки", color = Muted, modifier = Modifier.weight(1f))
                     (1..4).forEach { option -> FilterChip(selected = weight == option, onClick = { weight = option }, label = { Text("×$option") }) }
                 }
-                if (!valid && value.isNotBlank()) Text("Проверь оценку и дату.", color = Color(0xFFFF9A9A), fontSize = 11.sp)
+                if (!valid && value.isNotBlank()) Text("Проверь оценку и дату.", color = Color(0xFFB8B8B8), fontSize = 11.sp)
             }
         },
         confirmButton = {
@@ -1302,7 +1311,7 @@ private fun GradeEditorDialog(
         },
         dismissButton = {
             Row {
-                if (grade != null) TextButton(onClick = { onDelete(grade.id) }) { Text("Удалить", color = Color(0xFFFF9A9A)) }
+                if (grade != null) TextButton(onClick = { onDelete(grade.id) }) { Text("Удалить", color = Color(0xFFB8B8B8)) }
                 TextButton(onClick = onDismiss) { Text("Отмена") }
             }
         }
@@ -1316,14 +1325,9 @@ private fun MySchoolScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             androidx.compose.material3.IconButton(onClick = onBack) { Text("‹", fontSize = 30.sp) }
             Text("Моя школа", fontSize = 28.sp, fontWeight = FontWeight.Bold)
         }
-        Card(border = rim, colors = CardDefaults.cardColors(containerColor = Tile), shape = RoundedCornerShape(22.dp)) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Школьный профиль", color = Mint, fontWeight = FontWeight.Bold)
-                Text("Пока не подключён", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Android-версия ещё не синхронизируется с Госуслугами или МЭШ. Здесь появятся профиль, класс и время последнего обновления после подключения.", color = Muted, fontSize = 12.sp)
-            }
-        }
-        EmptyStateCard("Данные школы ещё не подключены", "Оценки, домашние задания и расписание будут отображаться здесь после реализации авторизации.", "school")
+        SchoolLink()
+        TextButton(onClick={ onBack() }) { Text("Вернуться в дневник") }
+
     }
 }
 
@@ -1338,6 +1342,7 @@ private fun GradeHistoryDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Panel,
+        icon = { MorphingSymbol(Modifier.size(27.dp)) },
         title = { Text("История оценок", fontWeight = FontWeight.Bold) },
         text = {
             if (entries.isEmpty()) {
@@ -1401,4 +1406,15 @@ private fun GradeHistoryDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
     )
+}
+
+@Composable
+private fun FlowTitle(number:String,title:String,count:String) {
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("ESYD   /   $number",color=Muted,fontFamily=FontFamily.Monospace,fontSize=11.sp,letterSpacing=2.sp)
+            Text(title,fontSize=29.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+        }
+        Text(count,color=Mint,fontSize=26.sp,fontFamily=FontFamily.Monospace)
+    }
 }

@@ -43,7 +43,7 @@ enum HTTP {
         }.joined(separator: "&")
     }
 
-    private final class Redirects: NSObject, URLSessionTaskDelegate {
+    final class Redirects: NSObject, URLSessionTaskDelegate {
         func urlSession(_ session: URLSession, task: URLSessionTask,
                         willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
                         completionHandler: @escaping (URLRequest?) -> Void) {
@@ -373,5 +373,118 @@ final class SchoolAPI {
     func sync(today: Int) async throws -> (SchoolSnapshot, [SchoolHomework]) {
         if session.region == .gosuslugi { return try await syncESIA(today: today) }
         return try await syncRegional(today: today)
+    }
+}
+
+// Directory and student profile from Void Diary 1.4. The login protocol is
+// the school-password option from Dnevnik 3.2, not the WebView token bridge.
+struct CityAccount: Codable {
+    static let key = "radial.city.v1"
+    static let directory: [String:String] = [
+        "Алтайский край": "https://netschool.edu22.info",
+        "Амурская область": "https://region.obramur.ru",
+        "Волгоградская область": "https://sgo.volganet.ru",
+        "Забайкальский край": "https://region.zabedu.ru",
+        "Калужская область": "https://edu.admoblkaluga.ru:444",
+        "Камчатский край": "https://school.sgo41.ru",
+        "Костромская область": "https://netschool.eduportal44.ru",
+        "Краснодарский край": "https://sgo.rso23.ru",
+        "Ленинградская область": "https://e-school.obr.lenreg.ru",
+        "Московская область (Черноголовка)": "https://journal.nschg.ru",
+        "Приморский край": "https://sgo.prim-edu.ru",
+        "Республика Бурятия": "https://deti.obr03.ru",
+        "Республика Коми": "https://giseo.rkomi.ru",
+        "Республика Марий Эл": "https://sgo.mari-el.gov.ru",
+        "Республика Мордовия": "https://sgo.e-mordovia.ru",
+        "Республика Саха (Якутия)": "https://sgo.e-yakutia.ru",
+        "Самарская область": "https://asurso.ru",
+        "Сахалинская область": "https://netcity.admsakhalin.ru:11111",
+        "Тверская область": "https://sgo.tvobr.ru",
+        "Томская область": "https://sgo.tomedu.ru",
+        "Тульская область": "https://sgo.edu71.ru",
+        "Ульяновская область": "https://sgo.cit73.ru",
+        "Чувашская Республика": "https://net-school.cap.ru",
+        "Ямало-Ненецкий АО": "https://sgo.yanao.ru",
+    ]
+    var server: String
+    var access = ""
+    var cookies = ""
+    static func saved() -> CityAccount? {
+        guard let data = Secrets.get(key) else { return nil }
+        return try? JSONDecoder().decode(Self.self,from:data)
+    }
+    static func schools(server:String, query:String) async throws -> [(String,String)] {
+        guard directory.values.contains(server) else { throw DiaryError.message("Неизвестный регион") }
+        func parse(_ raw:Any) -> [(String,String)] {
+            if let array = raw as? [Any] { return array.flatMap { parse($0) } }
+            guard let obj = raw as? JSON else { return [] }
+            let name = obj.text("name","shortName","fullName","title")
+            let id = obj.text("id")
+            if !id.isEmpty && name.localizedCaseInsensitiveContains(query) { return [(id,name)] }
+            return ["schools","items","data"].compactMap { obj[$0] }.flatMap { parse($0) }
+        }
+        let paths = ["/webapi/schools/search?" + HTTP.form(["name":query]),"/webapi/addresses/schools?funcType=2","/webapi/addresses/schools"]
+        for path in paths {
+            try Task.checkCancellation()
+            do {
+                let (data,response) = try await HTTP.session.data(from:URL(string:server+path)!)
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+                let results = parse(try HTTP.decode(data))
+                if !results.isEmpty { return Array(results.prefix(30)) }
+            } catch { if path == paths.last { throw error } }
+        }
+        return []
+    }
+    func request(_ client:URLSession,_ path:String,fields:[String:String]? = nil) async throws -> JSON {
+        guard Self.directory.values.contains(server), let url = URL(string:server+path) else { throw DiaryError.message("Проверьте регион") }
+        var req = URLRequest(url:url,timeoutInterval:15)
+        req.setValue("XMLHttpRequest",forHTTPHeaderField:"X-Requested-With")
+        req.setValue(server+"/",forHTTPHeaderField:"Referer")
+        req.setValue("application/json",forHTTPHeaderField:"Accept")
+        if !access.isEmpty { req.setValue(access,forHTTPHeaderField:"at") }
+        if !cookies.isEmpty { req.setValue(cookies,forHTTPHeaderField:"Cookie") }
+        if let fields {
+            req.httpMethod = "POST"
+            req.setValue("application/x-www-form-urlencoded; charset=UTF-8",forHTTPHeaderField:"Content-Type")
+            req.httpBody = Data(HTTP.form(fields).utf8)
+        }
+        let (data,res) = try await client.data(for:req)
+        guard let http = res as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            throw DiaryError.message("Школа не подтвердила доступ. Проверьте соединение или войдите заново.")
+        }
+        return try HTTP.object(data)
+    }
+    func profile() async throws -> String {
+        let obj = try await request(HTTP.session,"/webapi/student/diary/init")
+        let children = obj.rows("students")
+        var id = Int(obj.text("currentStudentId")) ?? 0
+        if id <= 0 { id = Int(children.first?.text("studentId") ?? "") ?? 0 }
+        guard id > 0 else { throw DiaryError.message("Нет профиля ученика") }
+        let name = children.first { $0.text("studentId") == String(id) }?.text("nickName") ?? ""
+        return name.isEmpty ? "Ученик" : name
+    }
+    static func login(_ server:String,_ school:String,_ user:String,_ password:String) async throws -> CityAccount {
+        let client = URLSession(configuration:.ephemeral,delegate:HTTP.Redirects(),delegateQueue:nil)
+        defer { client.invalidateAndCancel() }
+        var account = CityAccount(server:server)
+        _ = try? await account.request(client,"/webapi/logindata")
+        let challenge = try await account.request(client,"/webapi/auth/getdata",fields:[:])
+        guard !challenge.text("salt").isEmpty, let bytes = password.data(using:.windowsCP1251) else {
+            throw DiaryError.message("Сервер не поддерживает вход по школьному паролю")
+        }
+        func digest(_ data:Data) -> String {
+            var hash = [UInt8](repeating:0,count:Int(CC_MD5_DIGEST_LENGTH))
+            _ = data.withUnsafeBytes { CC_MD5($0.baseAddress,CC_LONG(data.count),&hash) }
+            return hash.map { String(format:"%02x",$0) }.joined()
+        }
+        let proof = digest(Data((challenge.text("salt")+digest(bytes)).utf8))
+        let fields = ["LoginType":"1","scid":school,"UN":user,"PW":String(proof.prefix(password.utf16.count)),
+                      "lt":challenge.text("lt"),"pw2":proof,"ver":challenge.text("ver")]
+        let result = try await account.request(client,"/webapi/login",fields:fields)
+        account.access = result.text("at")
+        guard !account.access.isEmpty else { throw DiaryError.message("Проверьте школу, логин и пароль. Возможно, требуется вход через Госуслуги.") }
+        let jar = client.configuration.httpCookieStorage?.cookies(for:URL(string:server+"/webapi/student/diary/init")!) ?? []
+        account.cookies = HTTPCookie.requestHeaderFields(with:jar)["Cookie"] ?? ""
+        return account
     }
 }

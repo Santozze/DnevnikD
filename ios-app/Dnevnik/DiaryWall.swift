@@ -63,17 +63,17 @@ struct DiaryWall: View {
         store.diary.homework.filter { !$0.done }.sorted { ($0.due, -$0.priority, $0.id) < ($1.due, -$1.priority, $1.id) }
     }
 
-    @AppStorage("today.showDrops") private var showDrops = false
+    @AppStorage("today.showDrops") private var showDrops = true
     @Environment(\.dynamicTypeSize) private var size
-    private var peach: Color { Color(red: 1, green: 0.73, blue: 0.52) }
-    private var ink: Color { Color(red: 0.105, green: 0.09, blue: 0.16) }
+    private var silver: Color { Color(white: 0.779) }
+    private var ink: Color { Color(white: 0.105) }
 
     var body: some View {
         let tasks = active
         let marks = Array(store.marks.sorted { $0.date > $1.date }.prefix(3))
         VStack(alignment: .leading, spacing: 12) {
-            weekStrip
             spotlight
+            weekStrip
             assignments(tasks)
             marksBlock(marks)
             shortcuts
@@ -106,13 +106,13 @@ struct DiaryWall: View {
                             .font(.system(size: 10, weight: .semibold)).opacity(0.75)
                         Text(SchoolCalendar.title(day, pattern: "d"))
                             .font(.system(size: 17, weight: .bold, design: .rounded))
-                        Circle().fill(selected ? ink : peach)
+                        Circle().fill(selected ? ink : silver)
                             .frame(width: 4, height: 4)
                             .opacity(store.diary.homework.contains { !$0.done && $0.due == day } ? 1 : 0)
                     }
                     .foregroundStyle(selected ? ink : .white)
                     .frame(maxWidth: .infinity, minHeight: 55)
-                    .background { if selected { Capsule().fill(peach).frame(maxWidth: 42) } }
+                    .background { if selected { Capsule().fill(silver).frame(maxWidth: 42) } }
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(SchoolCalendar.title(day, pattern: "EEEE, d MMMM"))
@@ -131,7 +131,6 @@ struct DiaryWall: View {
             day != today && !$0.cancelled && !$0.event
         }
         let status = day == today ? moment.status : SchoolCalendar.title(day, pattern: "EEEE, d MMMM").capitalizedFirst
-        let glass = theme.settings.surface == .glass
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         return Button { showDay(day) } label: {
             HStack(spacing: 4) {
@@ -144,29 +143,22 @@ struct DiaryWall: View {
                             .font(.subheadline.monospacedDigit())
                         if let current = moment.current {
                             ProgressView(value: Double(moment.minute - current.start), total: Double(max(1, current.end - current.start)))
-                                .tint(glass ? peach : ink)
+                                .tint(silver)
                             Text("До конца \(current.end - moment.minute) мин").font(.caption)
                         }
                     } else {
                         Label("Открыть уроки", systemImage: "arrow.up.right").font(.subheadline)
                     }
                 }
-                .foregroundStyle(glass ? Color.white : ink)
+                .foregroundStyle(Color.white)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if !size.isAccessibilitySize {
-                    PaperStack(unfolded: true).frame(width: 86, height: 86).accessibilityHidden(true)
-                }
+                if !size.isAccessibilitySize { Spacer().frame(width: 72) }
             }
-            .padding(.leading, 17).padding(.trailing, 12).padding(.vertical, 14)
-            .background {
-                if glass {
-                    DiaryPanel(shape: shape)
-                    shape.fill(LinearGradient(colors: [theme.accent.opacity(0.07), peach.opacity(0.2)], startPoint: .leading, endPoint: .trailing))
-                } else {
-                    shape.fill(LinearGradient(colors: [Color(red: 1, green: 0.84, blue: 0.67), peach], startPoint: .topLeading, endPoint: .bottomTrailing))
-                }
-            }
+            .padding(16).frame(minHeight: 128)
+            .background { FlowBackground(busy: store.syncing) }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(.white.opacity(0.18)) }
         }.buttonStyle(DiaryPress(radius: 26))
     }
 
@@ -198,9 +190,11 @@ struct DiaryWall: View {
                         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                         .padding(.horizontal, 14).background { DiaryPanel(shape: RoundedRectangle(cornerRadius: 18)) }
                 }
-            } else if showDrops {
-                HomeworkDrops(items: tasks, subjects: store.diary.subjects, today: moment.today,
-                              open: { openHomework($0, $1) }, showAll: { select(.tasks) })
+            } else if showDrops && !size.isAccessibilitySize {
+                OrganicHomework(items:tasks, compact:true) { assignmentRow($0) }
+                if Set(tasks.map(\.subjectId)).count > 4 {
+                    Button("Все задания") { select(.tasks) }.frame(minHeight:44)
+                }
             } else {
                 VStack(spacing: 0) {
                     ForEach(tasks.prefix(3)) { task in
@@ -230,7 +224,7 @@ struct DiaryWall: View {
                         Text(subject).font(.subheadline.bold()).lineLimit(1)
                         Spacer(minLength: 2)
                         Text(delta < 0 || delta > 1 ? SchoolCalendar.title(task.due, pattern: "d MMM") : diaryDue(delta))
-                            .font(.caption.weight(.medium)).foregroundStyle(delta < 0 ? DiaryPalette.error : peach)
+                            .font(.caption.weight(.medium)).foregroundStyle(delta < 0 ? DiaryPalette.error : silver)
                     }
                     Text(task.text).font(.subheadline).foregroundStyle(DiaryPalette.secondary)
                         .lineLimit(2).multilineTextAlignment(.leading)
@@ -251,7 +245,7 @@ struct DiaryWall: View {
                 ForEach(marks, id: \.id) { mark in
                     Text(mark.value).font(.headline).lineLimit(1).minimumScaleFactor(0.65)
                         .frame(width: 32, height: 34)
-                        .foregroundStyle(ink).background((mark.number ?? 0) >= 4 ? Color(red: 0.66, green: 0.91, blue: 0.78) : peach,
+                        .foregroundStyle(ink).background((mark.number ?? 0) >= 4 ? Color(white: 0.816) : silver,
                                                        in: RoundedRectangle(cornerRadius: 11))
                         .accessibilityLabel(mark.subject + " " + mark.value)
                 }

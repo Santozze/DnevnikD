@@ -15,6 +15,13 @@ struct SchoolScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 13) {
+                ZStack(alignment:.leading) {
+                    FlowBackground(busy:preparing || store.syncing)
+                    Text("Моя школа").font(.title2.bold()).padding()
+                }.frame(height:100).clipShape(RoundedRectangle(cornerRadius:22))
+                NavigationLink { CityProfile() } label: {
+                    Label("Сетевой город · профиль",systemImage:"person.text.rectangle").diaryCard()
+                }
                 if let session = store.session {
                     connected(session)
                 } else {
@@ -389,6 +396,98 @@ private struct LoginWebView: UIViewRepresentable {
             done = true
             stopPolling()
             owner.onEvent(event)
+        }
+    }
+}
+
+private struct CityProfile: View {
+    @State private var region = CityAccount.directory.keys.sorted().first ?? ""
+    @State private var query = ""
+    @State private var results: [(String,String)] = []
+    @State private var school = ""
+    @State private var user = ""
+    @State private var password = ""
+    @State private var status = ""
+    @State private var busy = false
+    @State private var linked = false
+    @State private var operation: Task<Void,Never>?
+    @AppStorage("radial.class") private var grade = ""
+    @AppStorage("radial.group") private var subgroup = ""
+    private var server: String { CityAccount.directory[region] ?? "" }
+
+    var body: some View {
+        Form {
+            Section("Сетевой город") {
+                if busy { ProgressView() }
+                if !status.isEmpty { Text(status) }
+                if linked {
+                    Text("Подключён профиль. Расписание и оценки этого источника не импортируются.").font(.caption)
+                    Button("Обновить профиль") { verify() }
+                } else if !busy {
+                    Picker("Регион",selection:$region) {
+                        ForEach(CityAccount.directory.keys.sorted(),id:\.self) { Text($0) }
+                    }.onChange(of:region) { _ in reset() }
+                    Text(server).font(.caption)
+                    TextField("Название школы",text:$query).onChange(of:query) { _ in reset() }
+                    Button("Найти школу") {
+                        run {
+                            results = try await CityAccount.schools(server:server,query:query)
+                            if results.isEmpty { status = "Школы не найдены" }
+                        }
+                    }.disabled(query.clean.isEmpty)
+                    if !results.isEmpty {
+                        Picker("Школа",selection:$school) {
+                            Text("Выбрать").tag("")
+                            ForEach(results.indices,id:\.self) { i in Text(results[i].1).tag(results[i].0) }
+                        }.onChange(of:school) { _ in password = "" }
+                    }
+                    if !school.isEmpty {
+                        TextField("Школьный логин",text:$user).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        SecureField("Пароль школы",text:$password)
+                        Button("Привязать профиль") {
+                            let secret = password
+                            password = ""
+                            run {
+                                let account = try await CityAccount.login(server,school,user.clean,secret)
+                                let name = try await account.profile()
+                                try Task.checkCancellation()
+                                try Secrets.set(CityAccount.key,JSONEncoder().encode(account))
+                                status = name+" · "+account.server
+                                linked = true
+                            }
+                        }.disabled(user.clean.isEmpty || password.isEmpty)
+                    }
+                }
+                if !busy && CityAccount.saved() != nil {
+                    Button("Отвязать на устройстве") {
+                        run { try Secrets.set(CityAccount.key,nil); linked = false; user = ""; reset() }
+                    }
+                }
+            }
+            Section("Личные пометки на этом устройстве") {
+                TextField("Класс",text:$grade)
+                TextField("Подгруппа",text:$subgroup)
+            }
+        }.navigationTitle("Сетевой город").onAppear { verify() }
+        .onDisappear { operation?.cancel(); password = "" }
+    }
+    private func reset() { results = []; school = ""; password = ""; status = "" }
+    private func verify() {
+        guard let account = CityAccount.saved() else { return }
+        run {
+            linked = false
+            let name = try await account.profile()
+            status = name+" · "+account.server
+            linked = true
+        }
+    }
+    private func run(_ action:@escaping @MainActor () async throws -> Void) {
+        busy = true
+        status = ""
+        operation = Task { @MainActor in
+            defer { busy = false }
+            do { try await action() }
+            catch { if !Task.isCancelled { status = error.localizedDescription } }
         }
     }
 }

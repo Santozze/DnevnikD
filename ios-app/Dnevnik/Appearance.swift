@@ -52,21 +52,23 @@ final class DiaryAppearance: ObservableObject {
         settings = saved.flatMap { try? JSONDecoder().decode(AppearanceSettings.self, from: $0) } ?? AppearanceSettings()
     }
     var accent: Color {
-        if let hex = settings.customAccentHex, let color = Color(hex: hex) { return color }
-        return Color(hue: settings.hue, saturation: settings.saturation, brightness: 0.97)
+        if let raw = settings.customAccentHex, let value = Int(raw.replacingOccurrences(of:"#",with:""),radix:16) {
+            let mean = ((value >> 16) & 255) + ((value >> 8) & 255) + (value & 255)
+            return Color(white:max(0.68,Double(mean)/765))
+        }
+        return Color(white:0.72+settings.hue*0.19+settings.saturation*0.12)
     }
     var accentContainer: Color { accent.opacity(0.24) }
     var surface: Color { tone(settings.surface == .glass ? 0.24 : 0.18) }
     var raised: Color { tone(0.26) }
     var background: LinearGradient {
         let colors: [Color] = settings.surface == .glass && settings.tintSurfaces
-            ? [Color(red: 0.19, green: 0.36, blue: 0.48), tone(0.13), Color(red: 0.24, green: 0.19, blue: 0.40), tone(0.09)]
+            ? [Color(white: 0.327), tone(0.13), Color(white: 0.236), tone(0.09)]
             : [tone(0.11), tone(0.075)]
         return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
     func tone(_ brightness: Double) -> Color {
-        let sat = settings.tintSurfaces ? settings.saturation * 0.34 : 0
-        return Color(hue: settings.surface == .matrix ? settings.hue : 0.71, saturation: settings.tintSurfaces ? max(0.23, sat) : 0, brightness: brightness)
+        return Color(white:brightness * (settings.tintSurfaces ? 0.72 : 0.58))
     }
     func binding<T>(_ path: WritableKeyPath<AppearanceSettings, T>) -> Binding<T> {
         Binding(get: { self.settings[keyPath: path] }, set: { self.settings[keyPath: path] = $0 })
@@ -103,7 +105,7 @@ struct DiaryAppearanceRoot: ViewModifier {
 struct AppearanceScreen: View {
     @EnvironmentObject private var theme: DiaryAppearance
     @State private var help: String?
-    private let swatches = [(0.073, "Персик"), (0.415, "Мята"), (0.77, "Сирень"), (0.55, "Лёд"), (0.095, "Песок"), (0.626, "Синий"), (0.956, "Роза")]
+    private let swatches = [(0.01, "Сталь"), (0.32, "Серебро"), (0.64, "Снег"), (0.99, "Белый")]
 
     var body: some View {
         ScrollView {
@@ -111,7 +113,7 @@ struct AppearanceScreen: View {
                 preview
                 group("Дизайн-система") {
                     DiarySegments(selection: theme.binding(\.surface), values: SurfaceStyle.allCases.map { ($0, $0 == .glass ? "Liquid Glass" : $0.rawValue) }, label: "Дизайн-система")
-                    Toggle("Тонировать поверхности", isOn: theme.binding(\.tintSurfaces))
+                    Toggle("Светлее поверхности", isOn: theme.binding(\.tintSurfaces))
                 }
                 group("Акцент") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 43))], spacing: 6) {
@@ -121,7 +123,7 @@ struct AppearanceScreen: View {
                                 theme.settings.customAccentHex = nil
                             } label: {
                                 ZStack {
-                                    Circle().fill(Color(hue: hue, saturation: theme.settings.saturation, brightness: 0.96))
+                                    Circle().fill(Color(white:0.72+hue*0.19+theme.settings.saturation*0.12))
                                     if abs(theme.settings.hue - hue) < 0.001 {
                                         Image(systemName: "checkmark").font(.headline.bold()).foregroundStyle(.black)
                                     }
@@ -130,7 +132,7 @@ struct AppearanceScreen: View {
                             .accessibilityAddTraits(abs(theme.settings.hue - hue) < 0.001 ? .isSelected : [])
                         }
                     }
-                    ColorPicker("Свой акцентный цвет", selection: Binding(
+                    ColorPicker("Свой цвет · перевод в серый", selection: Binding(
                         get: { theme.accent },
                         set: { color in
                             let ui = UIColor(color)
@@ -139,7 +141,7 @@ struct AppearanceScreen: View {
                             theme.settings.customAccentHex = String(format: "#%02X%02X%02X", Int(red * 255), Int(green * 255), Int(blue * 255))
                         }
                     ), supportsOpacity: false)
-                    slider("Насыщенность", Binding(get: { theme.settings.saturation }, set: { theme.settings.saturation = $0; theme.settings.customAccentHex = nil }), range: 0...0.68, value: "\(Int(theme.settings.saturation / 0.68 * 100))%")
+                    slider("Яркость", Binding(get: { theme.settings.saturation }, set: { theme.settings.saturation = $0; theme.settings.customAccentHex = nil }), range: 0...0.68, value: "\(Int(theme.settings.saturation / 0.68 * 100))%")
                 }
                 group("Шрифт и навигация") {
                     Picker("Шрифт", selection: theme.binding(\.typeface)) {

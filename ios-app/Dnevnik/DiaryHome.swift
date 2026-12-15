@@ -8,7 +8,7 @@ enum DiaryTab: String, CaseIterable {
 
     var symbol: String {
         switch self {
-        case .wall: return "sun.max.fill"
+        case .wall: return "circle.hexagongrid"
         case .tasks: return "checklist"
         case .lessons: return "calendar"
         case .marks: return "chart.bar.fill"
@@ -18,7 +18,7 @@ enum DiaryTab: String, CaseIterable {
     var title: String {
         switch self {
         case .wall: return "EsyD"
-        case .tasks: return "Домашка"
+        case .tasks: return "Задания"
         default: return rawValue
         }
     }
@@ -53,6 +53,7 @@ struct DiaryHome: View {
     @State private var homeworkFilter = HomeworkFilter.active
     @AppStorage("markSort") private var markSort = "subject"
 
+    @AppStorage("radial.list") private var listMode = false
     @State private var launching = true
     @State private var editingHomework = false
     @State private var draftItem: Homework?
@@ -89,7 +90,8 @@ struct DiaryHome: View {
                 }
                 .environment(\.diaryQuietMotion, reduceMotion || sheet != nil)
                 .id(tab)
-                .transition(reduceMotion ? .identity : .opacity)
+                .transition(reduceMotion ? .identity : .opacity.combined(with:.offset(y:10)))
+                .scrollDismissesKeyboard(.interactively)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if tab != .wall { statusMenu(moment).padding(.bottom, 6).background(.thinMaterial) }
                 }
@@ -130,8 +132,10 @@ struct DiaryHome: View {
             if launching && !reduceMotion { DiaryLaunch().transition(.opacity).allowsHitTesting(false) }
         }
         .task {
-            do { try await Task.sleep(nanoseconds: reduceMotion ? 1 : 560_000_000) } catch { return }
+            guard launching else { return }
+            do { try await Task.sleep(nanoseconds: reduceMotion ? 1 : 1_180_000_000) } catch { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { launching = false }
+            presentShortcut()
         }
         .tint(theme.accent)
         .sheet(item: $sheet, onDismiss: presentShortcut) { navigationSheet($0) }
@@ -151,7 +155,7 @@ struct DiaryHome: View {
     private func masthead(_ day: Int) -> some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("EsyD").font(.system(size: 29, weight: .heavy, design: .rounded)).tracking(-1)
+                HStack(spacing: 9) { MorphingSymbol().frame(width:25,height:25); Text("EsyD").font(.system(size: 29, weight: .heavy, design: .rounded)).tracking(-1) }
                 Text(SchoolCalendar.title(day, pattern: "EEEE, d MMMM").capitalizedFirst)
                     .font(.caption.weight(.medium)).foregroundStyle(DiaryPalette.secondary)
             }
@@ -222,8 +226,12 @@ struct DiaryHome: View {
 
     private var heading: some View {
         HStack(spacing: 12) {
-            Text(tab.title).font(.system(size: displaySize, weight: .bold)).tracking(-0.8)
+            VStack(alignment:.leading,spacing:4) {
+                Text("ESYD   /   " + (tab == .tasks ? "02" : tab == .lessons ? "03" : "04"))
+                    .font(.caption2.monospaced()).tracking(2).foregroundStyle(.secondary)
+                Text(tab.title).font(.system(size: displaySize, weight: .bold)).tracking(-0.8)
                 .accessibilityAddTraits(.isHeader)
+            }
             Spacer(minLength: 0)
             switch tab {
             case .lessons:
@@ -286,7 +294,7 @@ struct DiaryHome: View {
     }
 
     private func presentShortcut() {
-        guard store.openSchool, sheet == nil, !editingHomework else { return }
+        guard !launching, store.openSchool, sheet == nil, !editingHomework else { return }
         store.openSchool = false
         sheet = .school
     }
@@ -328,7 +336,7 @@ struct DiaryHome: View {
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .background {
                                 if selected {
-                                    RoundedRectangle(cornerRadius: 17).fill(theme.accent).matchedGeometryEffect(id: "tab", in: navigationIndicator)
+                                    Capsule().fill(theme.accent).matchedGeometryEffect(id: "tab", in: navigationIndicator)
                                 }
                             }.contentShape(Capsule())
                     }
@@ -413,11 +421,21 @@ struct DiaryHome: View {
             if records.isEmpty {
                 EmptyRow(text: "Заданий нет", icon: "checkmark.circle")
             }
+            if !records.isEmpty && !typeSize.isAccessibilitySize {
+                Button { DiaryMotion.change(reduceMotion) { listMode.toggle() } } label: {
+                    Label(listMode ? "По предметам" : "Список по датам", systemImage:listMode ? "circle.hexagongrid" : "list.bullet")
+                        .frame(minHeight:44)
+                }
+            }
+            if !listMode && !typeSize.isAccessibilitySize {
+                OrganicHomework(items: records.sorted { $0.due < $1.due }, compact:false) { homeworkRow($0) }
+            } else {
             ForEach(days, id: \.self) { day in
                 let tasks = (grouped[day] ?? []).sorted { (-$0.priority, $0.id) < (-$1.priority, $1.id) }
                 PanelCaption(title: homeworkDate(day, today: today), detail: String(tasks.count))
                     .padding(.top, 8).padding(.bottom, 1)
                 ForEach(tasks) { homeworkRow($0) }
+            }
             }
         }
     }

@@ -1,8 +1,8 @@
 <resources>
     <style name="EsyDTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#000000</item>
-        <item name="android:statusBarColor">#131123</item>
-        <item name="android:navigationBarColor">#131123</item>
+        <item name="android:statusBarColor">#080808</item>
+        <item name="android:navigationBarColor">#080808</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

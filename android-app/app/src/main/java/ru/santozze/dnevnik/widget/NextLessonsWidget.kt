@@ -35,7 +35,7 @@ class NextLessonsWidget : GlanceAppWidget() {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(ColorProvider(Color(0xFF211F34)))
+                    .background(ColorProvider(Color(0xFF232323)))
                     .cornerRadius(24.dp)
                     .padding(14.dp)
                     .clickable(actionStartActivity<MainActivity>()),
@@ -45,7 +45,7 @@ class NextLessonsWidget : GlanceAppWidget() {
                 if (upcoming == null) {
                     Text(
                         text = "РАСПИСАНИЕ",
-                        style = TextStyle(color = ColorProvider(Color(0xFFFFB47E)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        style = TextStyle(color = ColorProvider(Color(0xFFF4F4F4)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     )
                     Spacer(modifier = GlanceModifier.height(9.dp))
                     Text(
@@ -54,14 +54,14 @@ class NextLessonsWidget : GlanceAppWidget() {
                     )
                     Text(
                         text = "Добавь уроки в EsyD",
-                        style = TextStyle(color = ColorProvider(Color(0xFFB5BDB8)), fontSize = 12.sp)
+                        style = TextStyle(color = ColorProvider(Color(0xFFBABABA)), fontSize = 12.sp)
                     )
                 } else {
                     val lesson = upcoming.lesson
                     Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
                         Text(
                             text = "ДАЛЕЕ · ${lesson.number}",
-                            style = TextStyle(color = ColorProvider(Color(0xFFFFB47E)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            style = TextStyle(color = ColorProvider(Color(0xFFF4F4F4)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         )
                         Spacer(modifier = GlanceModifier.defaultWeight())
                         Text(
@@ -70,7 +70,7 @@ class NextLessonsWidget : GlanceAppWidget() {
                                 1 -> "Завтра"
                                 else -> "Через ${upcoming.daysUntil} дн."
                             },
-                            style = TextStyle(color = ColorProvider(Color(0xFFB9C2BC)), fontSize = 11.sp)
+                            style = TextStyle(color = ColorProvider(Color(0xFFBEBEBE)), fontSize = 11.sp)
                         )
                     }
                     Spacer(modifier = GlanceModifier.height(7.dp))
@@ -80,18 +80,18 @@ class NextLessonsWidget : GlanceAppWidget() {
                     )
                     Text(
                         text = "${lesson.start}–${lesson.end}   ·   каб. ${lesson.room}",
-                        style = TextStyle(color = ColorProvider(Color(0xFFB5BDB8)), fontSize = 12.sp)
+                        style = TextStyle(color = ColorProvider(Color(0xFFBABABA)), fontSize = 12.sp)
                     )
                     upcoming.following?.let { next ->
                         Spacer(modifier = GlanceModifier.height(9.dp))
                         Text(
                             text = "СЛЕДОМ · ${next.subject} · ${next.start}",
-                            style = TextStyle(color = ColorProvider(Color(0xFFDEE4DF)), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            style = TextStyle(color = ColorProvider(Color(0xFFE1E1E1)), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         )
                     }
                     Text(
                         text = ScheduleRules.dateLabel(upcoming.daysUntil),
-                        style = TextStyle(color = ColorProvider(Color(0xFF8E9992)), fontSize = 10.sp)
+                        style = TextStyle(color = ColorProvider(Color(0xFF959595)), fontSize = 10.sp)
                     )
                 }
             }

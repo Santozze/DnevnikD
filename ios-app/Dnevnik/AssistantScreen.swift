@@ -24,6 +24,12 @@ struct AssistantScreen: View {
                                 Button(example) { draft = example }.buttonStyle(MaterialAction())
                             }
                         }
+                        if chat.lines.isEmpty || chat.busy {
+                            ZStack(alignment:.leading) {
+                                FlowBackground(busy:chat.busy)
+                                Text(chat.busy ? "Думаю…" : "Ассистент").font(.title2.bold()).padding()
+                            }.frame(height:96).clipShape(RoundedRectangle(cornerRadius:20))
+                        }
                         ForEach(chat.lines) { line in
                             VStack(alignment: .leading, spacing: 6) {
                                 if line.role == "tool" {
@@ -37,6 +43,7 @@ struct AssistantScreen: View {
                                 }
                             }
                             .diaryCard(fill: line.role == "user" ? DiaryPalette.container : DiaryPalette.surface)
+                            .padding(line.role == "user" ? .leading : .trailing, 24)
                             .id(line.id)
                         }
                         if chat.busy { ProgressView("Ассистент работает…").diaryCard().id("status") }

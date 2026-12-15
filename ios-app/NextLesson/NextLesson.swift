@@ -34,8 +34,8 @@ private struct NextLessonProvider: TimelineProvider {
 private struct NextLessonCard: View {
     @Environment(\.widgetFamily) private var family
     var entry: NextLessonEntry
-    private let surface = Color(red: 0.09, green: 0.08, blue: 0.16)
-    private let signal = Color(red: 1, green: 0.71, blue: 0.5)
+    private let surface = Color(white: 0.095)
+    private let signal = Color(white: 0.765)
 
     var body: some View {
         if #available(iOSApplicationExtension 17.0, *) {

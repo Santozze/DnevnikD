@@ -5,8 +5,8 @@ struct MarkBadge: View {
 
     private var color: Color {
         switch mark.number {
-        case 5: return Color(red: 0.53, green: 0.95, blue: 0.75)
-        case 4: return Color(red: 0.8, green: 0.72, blue: 1)
+        case 5: return Color(white: 0.794)
+        case 4: return Color(white: 0.786)
         case 3: return DiaryPalette.warning
         case 1, 2: return DiaryPalette.error
         default: return DiaryPalette.secondary
@@ -77,7 +77,9 @@ struct MarksPanel: View {
                         Text("\(visible.count) " + diaryPlural(visible.count, "оценка", "оценки", "оценок")).font(.caption).foregroundStyle(DiaryPalette.secondary)
                     }
                 }
-                .diaryCard(radius: 22, fill: theme.accentContainer)
+                .padding(16).frame(minHeight:110)
+                .background { FlowBackground().scaleEffect(x:-1,y:1).opacity(0.55) }
+                .clipShape(RoundedRectangle(cornerRadius:23))
             }
             DiarySegments(selection: Binding(get: { sort == "date" }, set: { sort = $0 ? "date" : "subject" }),
                           values: [(false, "По предметам"), (true, "По датам")], label: "Группировка оценок")

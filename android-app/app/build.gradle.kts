@@ -9,7 +9,7 @@ android {
         applicationId = "ru.santozze.dnevnik"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
+        versionCode = 24
         versionName = "1.0"
     }
     buildFeatures { compose = true }

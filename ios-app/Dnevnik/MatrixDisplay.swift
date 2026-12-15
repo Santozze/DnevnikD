@@ -56,207 +56,239 @@ struct MatrixDisplay: View, Animatable {
     }
 }
 
-struct PaperStack: View {
-    let unfolded: Bool
-    var body: some View {
-        ZStack {
-            ForEach(0..<3, id: \.self) { i in
-                let color = [Color(red: 0.41, green: 0.87, blue: 0.69),
-                             Color(red: 0.69, green: 0.55, blue: 0.99), Color(red: 1, green: 0.97, blue: 0.87)][i]
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(color)
-                        .shadow(color: .black.opacity(0.13), radius: 3, y: 3)
-                    if i == 2 {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Image(systemName: "checkmark.circle.fill").font(.title3)
-                            Capsule().frame(width: 32, height: 3)
-                            Capsule().frame(width: 21, height: 3).opacity(0.5)
-                        }.foregroundStyle(Color(red: 0.12, green: 0.1, blue: 0.22))
-                    }
-                }
-                .frame(width: 52, height: 63)
-                .rotationEffect(.degrees(unfolded ? Double(i - 1) * 17 - 4 : 0))
-                .offset(x: unfolded ? CGFloat(i - 1) * 8 : 0, y: unfolded ? CGFloat(1 - i) * 3 : 0)
-            }
+
+// Twelve streams share a square envelope. The particle destination is sampled
+// from the same curve as the final strokes, so the two layers meet precisely.
+private enum SpiralFlow {
+    static func point(_ arm: Int, _ t: CGFloat, _ morph: CGFloat, _ side: CGFloat) -> CGPoint {
+        let a = CGFloat(arm) * .pi / 6 + (1 - t) * (1.42 + 2 * (1 - morph))
+        let c = cos(a), s = sin(a)
+        let envelope = pow(c*c*c*c*c*c + s*s*s*s*s*s, CGFloat(1.0/6.0))
+        let r = side * 0.44 * t / (1 + morph * (envelope - 1))
+        return CGPoint(x: side / 2 + c*r, y: side / 2 + s*r)
+    }
+}
+
+private enum FlowParticles {
+    static func draw(_ ctx: inout GraphicsContext, _ side: CGFloat, _ t: CGFloat) {
+        for i in 0..<120 {
+            let f = CGFloat(i / 12 + 1) / 10
+            let u = min(1, max(0, t * 1.8 - f * 0.33))
+            let dest = SpiralFlow.point(i % 12, f, u, side)
+            let angle = CGFloat(i) * 2.4 + u * 4
+            let d = side * (1-u) * (0.65 + f * 0.4)
+            let p = CGPoint(x: dest.x + cos(angle)*d, y: dest.y + sin(angle)*d)
+            let radius = 0.6 + f * 1.6
+            let dot = CGRect(x:p.x-radius, y:p.y-radius, width:2*radius, height:2*radius)
+            ctx.fill(Path(ellipseIn: dot), with: .color(.white.opacity(Double(min(1,t*8)*(1-u*u)))))
         }
     }
 }
 
-struct DiaryLaunch: View {
-    @Environment(\.diaryQuietMotion) private var quiet
-    @State private var reveal = false
+struct MorphingSymbol: View {
+    var progress: CGFloat = 1
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            Image("LaunchMark").resizable().frame(width: 96, height: 96)
-                .clipShape(RoundedRectangle(cornerRadius: 22))
-                .rotationEffect(.degrees(reveal ? 0 : -8))
-                .offset(x: reveal ? -61 : 0).scaleEffect(reveal ? 0.88 : 1)
-            Text("EsyD").font(.system(size: 39, weight: .bold, design: .rounded))
-                .tracking(-1).foregroundStyle(.white)
-                .mask(alignment: .leading) { Rectangle().frame(width: reveal ? 125 : 0) }
-                .offset(x: reveal ? 40 : 24)
-        }
-        .onAppear {
-            if !quiet { withAnimation(.spring(response: 0.44, dampingFraction: 0.79)) { reveal = true } }
+        Canvas { ctx, size in
+            let side = min(size.width, size.height)
+            ctx.translateBy(x:(size.width-side)/2, y:(size.height-side)/2)
+            let t = progress
+            let morph = min(1,max(0,(t-0.18)*1.5))
+            if t < 0.8 { FlowParticles.draw(&ctx,side,t) }
+            for arm in 0..<12 {
+                var path = Path()
+                path.move(to: CGPoint(x: side/2,y: side/2))
+                for i in 1...48 {
+                    path.addLine(to: SpiralFlow.point(arm, CGFloat(i)/48 * morph, morph, side))
+                }
+                ctx.stroke(path, with:.color(.white.opacity(Double(morph))),
+                           style: StrokeStyle(lineWidth: side * (arm % 3 == 0 ? 0.046 : 0.024), lineCap:.round, lineJoin:.round))
+            }
         }.accessibilityHidden(true)
     }
 }
 
-struct HomeworkDrops: View {
-    let items: [Homework]
-    let subjects: [Subject]
-    let today: Int
-    var open: (Homework, CGPoint?) -> Void
-    var showAll: () -> Void
-
-    @Environment(\.diaryQuietMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    @EnvironmentObject private var theme: DiaryAppearance
-    @State private var startedAt = Date.now
-    @State private var poppedIDs: Set<Int> = []
-
+struct DiaryLaunch: View {
+    @State private var start = Date()
     var body: some View {
-        let visible = Array(items.prefix(9))
-        let rows = max(1, (visible.count + 2) / 3)
-        let animate = !reduceMotion && scenePhase == .active && theme.settings.floating
-
-        VStack(spacing: 10) {
-            GeometryReader { proxy in
-                TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !animate)) { frame in
-                    let time = animate ? frame.date.timeIntervalSince(startedAt) * theme.settings.speed : 0
-                    ZStack {
-                        OrganicFieldBackdrop(theme: theme)
-                        ForEach(Array(visible.enumerated()), id: \.element.id) { entry in
-                            taskShape(entry.element, index: entry.offset, proxy: proxy, time: time, animate: animate)
-                        }
-                    }
+        ZStack {
+            Color.black.ignoresSafeArea()
+            TimelineView(.animation) { frame in
+                let t = CGFloat(min(1,max(0,frame.date.timeIntervalSince(start)/1.16)))
+                VStack(spacing: 24) {
+                    MorphingSymbol(progress:t).frame(width:124,height:124)
+                    Text("EsyD").font(.title2.bold()).tracking(4).foregroundStyle(.white)
+                        .opacity(Double(max(0,(t-0.7)/0.3)))
                 }
             }
-            .aspectRatio(3 / (CGFloat(rows) * 0.94), contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .overlay { GlassRim(radius: 28) }
+        }
+    }
+}
 
-            if items.count > visible.count {
-                Button("Все задания (\(items.count))", action: showAll).buttonStyle(MaterialAction())
+private enum RadialCore {
+    static func draw(_ ctx: inout GraphicsContext, _ center: CGPoint, _ radius: CGFloat) {
+        let rect = CGRect(x:center.x-radius,y:center.y-radius,width:radius*2,height:radius*2)
+        ctx.fill(Path(ellipseIn:rect),with:.radialGradient(Gradient(colors:[.white,.white.opacity(0.18),.clear]),center:center,startRadius:0,endRadius:radius))
+        var star = Path()
+        for i in 0..<8 {
+            let a = CGFloat(i) * .pi / 4
+            let r = radius * (i % 2 == 0 ? 0.7 : 0.08)
+            let p = CGPoint(x:center.x+cos(a)*r,y:center.y+sin(a)*r)
+            if i == 0 { star.move(to:p) } else { star.addLine(to:p) }
+        }
+        ctx.fill(star,with:.color(.white))
+    }
+}
+
+struct RadialFlow: View {
+    let phase: CGFloat
+    var body: some View {
+        Canvas { ctx,size in
+            let w = size.width, h = size.height
+            let c = CGPoint(x:w*0.79,y:h*0.42)
+            for i in 0..<54 {
+                let a = CGFloat(i/6) * .pi * 2/9 + CGFloat(i%6)*0.036 + 0.08*sin(phase)
+                let end = CGPoint(x:c.x+cos(a)*w,y:c.y+sin(a)*w)
+                let p = CGPoint(x:c.x+cos(a+0.9)*h*0.5,y:c.y+sin(a+0.9)*h*0.5)
+                let q = CGPoint(x:c.x+cos(a-0.4)*w*0.48,y:c.y+sin(a-0.4)*w*0.48)
+                var path = Path()
+                path.move(to:c)
+                path.addCurve(to:end,control1:p,control2:q)
+                ctx.stroke(path,with:.color(.white.opacity(i%6 == 0 ? 0.55 : 0.22)),lineWidth:i%6 == 0 ? 1 : 0.45)
+                if i%6 == 0 {
+                    let t = (phase / (2 * .pi) + CGFloat(i)/54).truncatingRemainder(dividingBy:1)
+                    let u = 1-t
+                    let x = u*u*u*c.x + 3*u*u*t*p.x + 3*u*t*t*q.x + t*t*t*end.x
+                    let y = u*u*u*c.y + 3*u*u*t*p.y + 3*u*t*t*q.y + t*t*t*end.y
+                    ctx.fill(Path(ellipseIn:CGRect(x:x-1,y:y-1,width:2,height:2)),with:.color(.white))
+                }
+            }
+            RadialCore.draw(&ctx,c,min(42,h*0.32))
+        }
+    }
+}
+
+struct FlowBackground: View {
+    @Environment(\.diaryQuietMotion) private var quiet
+    @Environment(\.scenePhase) private var scene
+    @EnvironmentObject private var theme: DiaryAppearance
+    var busy = false
+    var body: some View {
+        TimelineView(.animation(minimumInterval:1/24,paused:quiet || scene != .active || !theme.settings.floating)) { frame in
+            let period: Double = busy ? 1.8 : 12
+            let t = frame.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:period)
+            RadialFlow(phase:quiet ? 0 : CGFloat(t/period)*2 * .pi)
+        }
+        .background(Color(white:theme.settings.surface == .glass ? 0.14 : 0.085))
+        .overlay(LinearGradient(colors:[.black.opacity(0.86),.black.opacity(0.58),.clear,.clear],startPoint:.leading,endPoint:.trailing))
+        .clipped().allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+// Each edge is shared by adjacent subjects. The two sides use the same
+// cubic in opposite directions, including at a change of row height.
+private struct FlowCell: Shape {
+    let index: Int
+    let count: Int
+    var bend: CGFloat
+    var animatableData: CGFloat {
+        get { bend }
+        set { bend = newValue }
+    }
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        let row = index/2, right = index%2 == 1
+        let sign: CGFloat = row%2 == 0 ? 1 : -1
+        let a = w*(0.5-sign*0.13), b = w*(0.5+sign*0.13)
+        let x: CGFloat = right ? w : 0
+        let top: CGFloat = row == 0 ? 0 : -sign*13
+        let low: CGFloat = (row+1)*2 >= count ? 0 : sign*13
+        let c = CGPoint(x:a+sign*w*bend,y:h*0.31)
+        let d = CGPoint(x:b-sign*w*bend,y:h*0.69)
+        var p = Path()
+        p.move(to:CGPoint(x:x,y:top))
+        p.addQuadCurve(to:CGPoint(x:a,y:0),control:CGPoint(x:(x+a)/2,y:-top*1.6))
+        if index == count-1 && !right {
+            p.addQuadCurve(to:CGPoint(x:w,y:top),control:CGPoint(x:(w+a)/2,y:-top*1.6))
+            p.addLine(to:CGPoint(x:w,y:h))
+        } else {
+            p.addCurve(to:CGPoint(x:b,y:h),control1:c,control2:d)
+        }
+        p.addQuadCurve(to:CGPoint(x:x,y:h+low),control:CGPoint(x:(x+b)/2,y:h-low*1.6))
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct OrganicHomework<Row: View>: View {
+    @EnvironmentObject private var store: DiaryStore
+    @Environment(\.diaryQuietMotion) private var quiet
+    let items: [Homework]
+    let compact: Bool
+    let detail: (Homework) -> Row
+    @State private var selected: Int?
+    @State private var large = false
+    @State private var page = 12
+
+    var body: some View {
+        let groups = Dictionary(grouping:items,by:\.subjectId)
+        let ids = groups.keys.sorted {
+            let lhs = groups[$0]?.first?.due ?? 0, rhs = groups[$1]?.first?.due ?? 0
+            return lhs == rhs ? $0 < $1 : lhs < rhs
+        }
+        let visible = Array(ids.prefix(compact ? 4 : page))
+        let height: CGFloat = compact ? 90 : (large ? 158 : 116)
+        VStack(spacing: 0) {
+            if !compact && !visible.isEmpty {
+                Button(large ? "−  Обычный размер" : "＋  Крупнее") {
+                    DiaryMotion.change(quiet) { large.toggle() }
+                }.font(.caption.bold()).frame(maxWidth:.infinity,minHeight:44,alignment:.trailing)
+            }
+            VStack(spacing:0) {
+                ForEach(0..<((visible.count+1)/2),id:\.self) { row in
+                    GeometryReader { proxy in
+                        ZStack {
+                            ForEach(row*2..<min(row*2+2,visible.count),id:\.self) { index in
+                                let id = visible[index]
+                                cell(id, index, visible.count, groups[id]?.count ?? 0, proxy.size)
+                            }
+                        }
+                    }.frame(height:height)
+                    if let id = selected, visible.indices.contains(row*2),
+                       visible[row*2..<min(row*2+2,visible.count)].contains(id) {
+                        LazyVStack(spacing:8) {
+                            ForEach(groups[id] ?? []) { task in detail(task) }
+                        }.padding(.horizontal,8).padding(.vertical,17)
+                        .transition(quiet ? .opacity : .scale(scale:0.93,anchor:.top).combined(with:.opacity))
+                    }
+                }
+            }.background(Color(white:0.07)).clipShape(RoundedRectangle(cornerRadius:23))
+            if !compact && visible.count < ids.count {
+                Button("Ещё предметы") { page += 12 }.frame(minHeight:44)
             }
         }
     }
 
-    private func taskShape(_ item: Homework, index: Int, proxy: GeometryProxy, time: Double, animate: Bool) -> some View {
-        let columns = 3
-        let cellWidth = proxy.size.width / CGFloat(columns)
-        let cellHeight = cellWidth * 0.94
-        let column = index % columns
-        let row = index / columns
-        let centerX = (CGFloat(column) + 0.5) * cellWidth
-        let centerY = (CGFloat(row) + 0.5) * cellHeight
-        let seed = Double(index) * 1.37
-        let driftX = animate ? CGFloat(sin(time * 0.43 + seed) * 3.2) : 0
-        let driftY = animate ? CGFloat(cos(time * 0.37 + seed * 1.2) * 3.0) : 0
-        let phase = CGFloat(time * 0.34) + CGFloat(index) * 0.83
-        let subject = subjects.first { $0.id == item.subjectId }
-        let name = subject?.short.or(String((subject?.name ?? "Задание").prefix(7))) ?? "Задание"
-        let dayDelta = item.due - today
-        let due = item.done ? "готово" : (dayDelta < 0 ? "просрочено" : (dayDelta == 0 ? "сегодня" : "через \(dayDelta) дн."))
-        let popped = poppedIDs.contains(item.id)
-        let fieldFrame = proxy.frame(in: .named("diaryViewport"))
-
+    private func cell(_ id:Int, _ i:Int, _ count:Int, _ total:Int, _ size:CGSize) -> some View {
+        let chosen = selected == id
+        let single = i%2 == 0 && i == count-1
+        let x: CGFloat = single ? 0.5 : (i%2 == 0 ? 0.24 : 0.76)
+        let name = store.diary.subject(id)?.name ?? "Без предмета"
+        let shape = FlowCell(index:i,count:count,bend:selected == nil ? 0.24 : 0.09)
         return Button {
-            if item.done {
-                withAnimation(.spring(response: 0.38, dampingFraction: 0.56)) {
-                    _ = poppedIDs.insert(item.id)
-                }
-            } else {
-                open(item, CGPoint(x: fieldFrame.minX + centerX, y: fieldFrame.minY + centerY))
-            }
+            DiaryMotion.change(quiet) { selected = chosen ? nil : id }
         } label: {
             ZStack {
-                OrganicBlobShape(phase: phase)
-                    .fill(item.done ? Color(white: 0.58).opacity(0.34) : theme.accent.opacity(0.96))
-                    .overlay {
-                        OrganicBlobShape(phase: phase).stroke(Color.white.opacity(item.done ? 0.17 : 0.42), lineWidth: 1)
-                    }
-                    .shadow(color: item.done ? .clear : theme.accent.opacity(0.18), radius: 12, x: 0, y: 5)
-
-                VStack(spacing: 4) {
-                    Text(name)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .lineLimit(2).minimumScaleFactor(0.68)
-                        .multilineTextAlignment(.center)
-                    Text(due)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .lineLimit(1).minimumScaleFactor(0.72)
+                shape.fill(Color(white:chosen ? 0.94 : 0.10+Double((i*3)%5)*0.032))
+                shape.stroke(.white.opacity(0.47),lineWidth:0.8)
+                VStack(spacing:1) {
+                    Text(String(total)).font(.system(size:large ? 39 : 27,weight:.medium,design:.monospaced))
+                    Text(name).font(large ? .body : .caption).lineLimit(2).minimumScaleFactor(0.75)
                 }
-                .foregroundStyle(item.done ? Color.white.opacity(0.72) : Color.black.opacity(0.88))
-                .padding(8)
-            }
-            .frame(width: cellWidth * 0.88, height: cellHeight * 0.86)
-            .scaleEffect(popped ? 0.52 : 1)
-            .opacity(popped ? 0 : 1)
-            .blur(radius: animate && (theme.settings.motionBlur ?? true) ? 0.18 : 0)
-            .contentShape(OrganicBlobShape(phase: phase))
-        }
-        .buttonStyle(.plain)
-        .frame(width: cellWidth, height: cellHeight)
-        .position(x: centerX + driftX, y: centerY + driftY)
-        .allowsHitTesting(!popped)
-        .accessibilityLabel("\(name), \(due)")
-        .accessibilityHint(item.done ? "Убрать выполненное задание со стены" : "Открыть задание")
-    }
-}
-
-private struct OrganicBlobShape: Shape {
-    var phase: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        let count = 8
-        let points: [CGPoint] = (0..<count).map { index in
-            let angle = Double(index) * 2 * Double.pi / Double(count) - Double.pi / 2
-            let wave = 1 + 0.055 * sin(Double(phase) + angle * 2.0) + 0.028 * cos(Double(phase) * 0.72 + angle * 3.0)
-            return CGPoint(x: rect.midX + CGFloat(cos(angle) * Double(rect.width) * 0.47 * wave),
-                           y: rect.midY + CGFloat(sin(angle) * Double(rect.height) * 0.47 * wave))
-        }
-        func midpoint(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
-            CGPoint(x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5)
-        }
-        var path = Path()
-        path.move(to: midpoint(points[0], points[1]))
-        for index in 1...count {
-            let control = points[index % count]
-            let next = points[(index + 1) % count]
-            path.addQuadCurve(to: midpoint(control, next), control: control)
-        }
-        path.closeSubpath()
-        return path
-    }
-}
-
-private struct OrganicFieldBackdrop: View {
-    @ObservedObject var theme: DiaryAppearance
-
-    var body: some View {
-        Canvas { context, size in
-            let bounds = CGRect(origin: .zero, size: size)
-            context.fill(Path(bounds), with: .linearGradient(
-                Gradient(colors: [theme.raised, theme.surface, theme.tone(0.075)]),
-                startPoint: .zero,
-                endPoint: CGPoint(x: size.width, y: size.height)
-            ))
-
-            let spacing: CGFloat = 22
-            let columns = Int(size.width / spacing) + 1
-            let rows = Int(size.height / spacing) + 1
-            for row in 0..<rows {
-                for column in 0..<columns {
-                    let x = CGFloat(column) * spacing + 11
-                    let y = CGFloat(row) * spacing + 11
-                    let rect = CGRect(x: x - 0.8, y: y - 0.8, width: 1.6, height: 1.6)
-                    context.fill(Path(ellipseIn: rect), with: .color(theme.accent.opacity(0.20)))
-                }
-            }
-        }
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
+                .foregroundStyle(chosen ? Color.black : Color.white)
+                .frame(width:size.width*(single ? 0.85 : 0.38))
+                .position(x:x*size.width,y:size.height/2)
+            }.contentShape(shape)
+        }.buttonStyle(.plain).accessibilityLabel("\(name), заданий \(total)")
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
