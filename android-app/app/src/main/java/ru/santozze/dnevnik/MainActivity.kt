@@ -301,6 +301,8 @@ private fun EsyDApp() {
     var showGradeHistory by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showSchool by rememberSaveable { mutableStateOf(false) }
+    var showOnboarding by rememberSaveable { mutableStateOf(!context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getBoolean("onboarding_complete", false)) }
+    var onboardingPage by rememberSaveable { mutableIntStateOf(0) }
     var checkSchool by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) { checkSchool=needsSchoolAttention(context) }
     var showTaskEditor by remember { mutableStateOf(false) }
@@ -597,6 +599,23 @@ private fun EsyDApp() {
         )
     }
 
+    if (showOnboarding) {
+        EsyDOnboarding(
+            page = onboardingPage,
+            onConnect = { onboardingPage = 1; showSchool = true },
+            onNext = {
+                if (onboardingPage >= 5) {
+                    showOnboarding = false
+                    context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putBoolean("onboarding_complete", true).apply()
+                } else onboardingPage++
+            },
+            onSkip = {
+                showOnboarding = false
+                context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putBoolean("onboarding_complete", true).apply()
+            }
+        )
+    }
+
     if (showAssistant) {
         AlertDialog(
             onDismissRequest = { showAssistant = false },
@@ -614,6 +633,57 @@ private fun EsyDApp() {
             },
             confirmButton = { TextButton(onClick = { showAssistant = false }) { Text("Понятно") } }
         )
+    }
+}
+
+@Composable
+private fun EsyDOnboarding(
+    page: Int,
+    onConnect: () -> Unit,
+    onNext: () -> Unit,
+    onSkip: () -> Unit
+) {
+    val titles = listOf("Твой школьный день — в одном месте.", "Главный экран", "Домашние задания", "Расписание", "Оценки и история", "Моя школа и настройки")
+    val descriptions = listOf(
+        "Подключи школьный аккаунт, чтобы получать расписание, оценки и задания. Вход проходит через официальный экран школьной системы.",
+        "Здесь собраны ближайший урок, важные дела и быстрые переходы к разделам.",
+        "Создавай задания, указывай срок, отмечай выполнение и открывай материалы.",
+        "Смотри уроки по дням, редактируй расписание и кабинеты.",
+        "Добавляй оценки, следи за средним баллом и открывай историю изменений.",
+        "В «Моей школе» подключается аккаунт и обновляются школьные данные. Настройки и резервные копии находятся в меню."
+    )
+    androidx.compose.ui.window.Dialog(onDismissRequest = {}, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(30.dp))
+                .background(Panel).border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(30.dp))
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MorphingSymbol(Modifier.size(34.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("EsyD", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("НАЧАЛО", color = Muted, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(6) { index ->
+                    Box(Modifier.weight(1f).height(4.dp).clip(CircleShape)
+                        .background(if (index == page) Mint else Color.White.copy(alpha = .18f)))
+                }
+            }
+            Text(titles[page], fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
+            Text(descriptions[page], color = Muted, fontSize = 15.sp, lineHeight = 22.sp)
+            if (page == 0) {
+                Button(onClick = onConnect, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Подключить школьный аккаунт") }
+                TextButton(onClick = onNext, modifier = Modifier.fillMaxWidth()) { Text("Сначала посмотреть приложение") }
+            } else {
+                Button(onClick = onNext, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Text(if (page == 5) "Начать работу" else "Далее")
+                }
+                TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("Пропустить обучение") }
+            }
+        }
     }
 }
 
