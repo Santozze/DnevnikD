@@ -2,38 +2,16 @@ name: EsyD mobile
 on:
   push:
     branches: [esyd-2]
-    paths: ['.github/workflows/build-ipa.yml', 'RadialWeek.patch', 'ios-app/**', 'android-app/**']
+    paths: ['.github/workflows/build-ipa.yml', 'ios-app/**', 'android-app/**']
 permissions:
   contents: read
 jobs:
-  source:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      commit: ${{ steps.prepare.outputs.commit }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: prepare
-        run: |
-          if test -f RadialWeek.patch; then
-            echo '1add18d1f7d89159088d967b27ff40f357f03fdad216d53aeb838bd599297681  RadialWeek.patch' | sha256sum -c -
-            git apply --index RadialWeek.patch
-            git rm RadialWeek.patch
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'EsyD: verify school sessions, show three weeks and fix simulator platform'
-            git push origin HEAD:esyd-2
-          fi
-          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   ios:
-    needs: source
     runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.source.outputs.commit }}
           persist-credentials: false
       - working-directory: ios-app
         run: |
@@ -73,6 +51,21 @@ jobs:
             xcrun simctl openurl "$id" 'dnevnik-ios://lessons'
             sleep 3
             xcrun simctl io "$id" screenshot "screens/$name-lessons.png"
+            xcrun simctl terminate "$id" org.dnevnik.ios
+            data=$(xcrun simctl get_app_container "$id" org.dnevnik.ios data)
+            python3 - "$data" <<'PY'
+          import json,sys,pathlib,time
+          folder=pathlib.Path(sys.argv[1])/'Library/Application Support/Dnevnik'
+          folder.mkdir(parents=True,exist_ok=True)
+          subjects=[dict(id=i,name=n,short='',room='',teacher='',bring='') for i,n in enumerate(['Алгебра','История','Биология','Литература','Химия'],1)]
+          tasks=[dict(id=i+10,subjectId=n,text='Страница '+str(i+5),due=int(time.time()/86400)+n,priority=1,done=False) for i,n in enumerate([1,1,1,2,3,3,4,5])]
+          diary=dict(subjects=subjects,lessons=[],bells=[],homework=tasks,notes=[],useParity=False)
+          state=dict(diary=diary,school=dict(marks=[],periods={},lessons=[],coveredDays=[]),pendingHomework=[],schoolSchedule=False)
+          (folder/'diary-state.json').write_text(json.dumps(state))
+          PY
+            xcrun simctl launch "$id" org.dnevnik.ios
+            sleep 5
+            xcrun simctl io "$id" screenshot "screens/$name-grid-test.png"
             xcrun simctl shutdown "$id"
           done < phones.txt
       - uses: actions/upload-artifact@v4
@@ -81,13 +74,11 @@ jobs:
           name: EsyD-screens
           path: ios-app/screens/*.png
   android:
-    needs: source
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.source.outputs.commit }}
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
