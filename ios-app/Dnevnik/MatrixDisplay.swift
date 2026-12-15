@@ -178,7 +178,7 @@ struct FlowBackground: View {
             let t = frame.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:period)
             RadialFlow(phase:quiet ? 0 : CGFloat(t/period)*2 * .pi)
         }
-        .background(Color(white:theme.settings.surface == .glass ? 0.14 : 0.085))
+        .background(Color(white:0.085))
         .overlay(LinearGradient(colors:[.black.opacity(0.86),.black.opacity(0.58),.clear,.clear],startPoint:.leading,endPoint:.trailing))
         .clipped().allowsHitTesting(false).accessibilityHidden(true)
     }
