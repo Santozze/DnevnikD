@@ -2,7 +2,7 @@ name: EsyD Android UI verification
 on:
   push:
     branches: [esyd-2]
-    paths: ['.github/workflows/android-build.yml']
+    paths: ['.github/workflows/android-build.yml', 'android-app/**']
 permissions:
   contents: read
   actions: read
