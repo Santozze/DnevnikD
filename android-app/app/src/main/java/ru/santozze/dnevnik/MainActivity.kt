@@ -303,6 +303,7 @@ private fun EsyDApp() {
     var showSchool by rememberSaveable { mutableStateOf(false) }
     var showOnboarding by rememberSaveable { mutableStateOf(!context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getBoolean("onboarding_complete", false)) }
     var onboardingPage by rememberSaveable { mutableIntStateOf(0) }
+    var onboardingSchoolStep by rememberSaveable { mutableStateOf(false) }
     var checkSchool by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) { checkSchool=needsSchoolAttention(context) }
     var showTaskEditor by remember { mutableStateOf(false) }
@@ -350,7 +351,10 @@ private fun EsyDApp() {
         refreshScheduleWidget(context)
     }
 
-    androidx.activity.compose.BackHandler(enabled=showSchool) { showSchool=false }
+    androidx.activity.compose.BackHandler(enabled=showSchool) {
+        showSchool=false
+        if (onboardingSchoolStep) { onboardingSchoolStep=false; showOnboarding=true }
+    }
     Scaffold(
         modifier = Modifier.background(Night),
         containerColor = Color.Transparent,
@@ -392,7 +396,10 @@ private fun EsyDApp() {
     ) { inset ->
         Crossfade(targetState=if(showSchool) null else selectedTab, animationSpec=tween(220),label="Flow Transition") { route ->
         if (route==null) {
-            MySchoolScreen(onBack = { showSchool = false }, modifier = Modifier.padding(inset))
+            MySchoolScreen(onBack = {
+                showSchool = false
+                if (onboardingSchoolStep) { onboardingSchoolStep=false; showOnboarding=true }
+            }, modifier = Modifier.padding(inset))
         } else when (route) {
             AppTab.HOME -> HomeScreen(
                 tasks = tasks,
@@ -602,7 +609,7 @@ private fun EsyDApp() {
     if (showOnboarding) {
         EsyDOnboarding(
             page = onboardingPage,
-            onConnect = { onboardingPage = 1; showSchool = true },
+            onConnect = { onboardingPage = 1; onboardingSchoolStep = true; showOnboarding = false; showSchool = true },
             onNext = {
                 if (onboardingPage >= 5) {
                     showOnboarding = false
