@@ -61,7 +61,7 @@ jobs:
           for size in 720x1280 864x1872; do
             adb shell wm size "$size"
             adb shell am start -S -W -n ru.santozze.dnevnik/.MainActivity
-            sleep 5
+            sleep 9
             adb shell pidof ru.santozze.dnevnik
             adb exec-out screencap -p > "screens/$size.png"
             adb shell uiautomator dump /sdcard/screen.xml
@@ -69,12 +69,25 @@ jobs:
             grep -q EsyD "screens/$size.xml"
             for label in ДЗ Уроки Оценки; do
               coords=$(python3 -c 'import sys,re,xml.etree.ElementTree as ET; el=next(n for n in ET.parse(sys.argv[1]).iter() if n.get("text")==sys.argv[2]); a,b,c,d=map(int,re.findall(r"\d+",el.get("bounds"))); print((a+c)//2,(b+d)//2)' "screens/$size.xml" "$label")
-              adb shell input tap $coords
-              sleep 2
+              case "$label" in
+                ДЗ) section=02 ;;
+                Уроки) section=03 ;;
+                Оценки) section=04 ;;
+              esac
+              for attempt in 1 2 3; do
+                adb shell input tap $coords
+                sleep 3
+                adb shell uiautomator dump /sdcard/tab.xml
+                adb pull /sdcard/tab.xml "screens/$size-$label.xml"
+                if grep -Eq "ESYD +/ +$section" "screens/$size-$label.xml"; then break; fi
+              done
+              grep -Eq "ESYD +/ +$section" "screens/$size-$label.xml"
+              sleep 1
               adb shell pidof ru.santozze.dnevnik
               adb exec-out screencap -p > "screens/$size-$label.png"
             done
           done
+          adb shell dumpsys gfxinfo ru.santozze.dnevnik > screens/rendering.txt
           adb emu kill
       - uses: actions/upload-artifact@v4
         if: always()
