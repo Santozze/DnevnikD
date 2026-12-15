@@ -68,7 +68,7 @@ jobs:
             adb pull /sdcard/screen.xml "screens/$size.xml"
             grep -q EsyD "screens/$size.xml"
             for label in ДЗ Уроки Оценки; do
-              coords=$(python3 -c 'import sys,re,xml.etree.ElementTree as ET; el=next(n for n in ET.parse(sys.argv[1]).iter() if n.get("text")==sys.argv[2]); a,b,c,d=map(int,re.findall(r"\d+",el.get("bounds"))); print((a+c)//2,(b+d)//2)' "screens/$size.xml" "$label")
+              coords=$(python3 -c 'import sys,re,xml.etree.ElementTree as ET; el=[n for n in ET.parse(sys.argv[1]).iter() if n.get("text")==sys.argv[2]][-1]; a,b,c,d=map(int,re.findall(r"\d+",el.get("bounds"))); print((a+c)//2,(b+d)//2)' "screens/$size.xml" "$label")
               case "$label" in
                 ДЗ) section=02 ;;
                 Уроки) section=03 ;;
