@@ -2,7 +2,7 @@ name: EsyD mobile
 on:
   push:
     branches: [esyd-2]
-    paths: ['.github/workflows/build-ipa.yml', 'EsyD-mono.patch', 'ios-app/**', 'android-app/**']
+    paths: ['.github/workflows/build-ipa.yml', 'Radial.patch', 'ios-app/**', 'android-app/**']
 permissions:
   contents: read
 jobs:
@@ -16,13 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - id: prepare
         run: |
-          if test -f EsyD-mono.patch; then
-            echo '15c7e0aadce6e441a5fe7c0e7cc5ce9954e1c68314f2290cd3f592d70f0ae659  EsyD-mono.patch' | sha256sum -c -
-            git apply --index EsyD-mono.patch
-            git rm EsyD-mono.patch
+          if test -f Radial.patch; then
+            echo 'cdc5e72609182f439de9e6f9c9d7776cd01be079d25a7d2908597d269fc274e0  Radial.patch' | sha256sum -c -
+            git apply --index Radial.patch
+            git rm Radial.patch
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'EsyD: use a monochrome launcher icon and black launch screen'
+            git commit -m 'EsyD: Radial Flow 1.0, native UI and school profiles'
             git push origin HEAD:esyd-2
           fi
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -41,12 +41,12 @@ jobs:
           plutil -lint Dnevnik/Info.plist NextLesson/Info.plist
           xcrun swiftc -frontend -parse Dnevnik/*.swift
           bash scripts/build-ipa.sh
-          mv dist/Dnevnik-unsigned.ipa ../EsyD-2-unsigned.ipa
-          shasum -a 256 ../EsyD-2-unsigned.ipa
+          mv dist/Dnevnik-unsigned.ipa ../EsyD-1.0-unsigned.ipa
+          shasum -a 256 ../EsyD-1.0-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: EsyD-iPhone
-          path: EsyD-2-unsigned.ipa
+          path: EsyD-1.0-unsigned.ipa
           if-no-files-found: error
       - name: Launch on two iPhones
         working-directory: ios-app
@@ -102,13 +102,13 @@ jobs:
           "$SDKMANAGER" 'platforms;android-37.0' 'build-tools;36.0.0'
       - run: gradle -p android-app --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - run: |
-          cp android-app/app/build/outputs/apk/debug/app-debug.apk EsyD-2-debug.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify EsyD-2-debug.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging EsyD-2-debug.apk | grep application-label
-          sha256sum EsyD-2-debug.apk
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk EsyD-1.0-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify EsyD-1.0-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging EsyD-1.0-debug.apk | grep application-label
+          sha256sum EsyD-1.0-debug.apk
           grep '<testsuite ' android-app/app/build/test-results/testDebugUnitTest/*.xml
       - uses: actions/upload-artifact@v4
         with:
           name: EsyD-Android
-          path: EsyD-2-debug.apk
+          path: EsyD-1.0-debug.apk
           if-no-files-found: error
