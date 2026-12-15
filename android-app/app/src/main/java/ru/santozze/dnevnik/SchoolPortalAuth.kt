@@ -138,7 +138,7 @@ object SchoolPortalAuth {
     }
 }
 
-private class PortalVault(context:Context){
+internal class PortalVault(context:Context){
     private val file=File(context.noBackupFilesDir,"esyd-portal-session.bin")
     private val alias="esyd.portal.v1"
     private fun key():SecretKey{
