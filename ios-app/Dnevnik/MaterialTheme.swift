@@ -139,19 +139,7 @@ struct DiaryPanel<S: Shape>: View {
     @Environment(\.accessibilityReduceTransparency) private var opaque
     let shape: S
     var body: some View {
-        if theme.settings.surface != .glass || opaque || theme.settings.economy {
-            shape.fill(theme.surface)
-        } else {
-            #if compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                Color.clear.glassEffect(.regular, in: shape)
-            } else {
-                frost
-            }
-            #else
-            frost
-            #endif
-        }
+        shape.fill(theme.surface)
     }
     private var frost: some View {
         shape.fill(.ultraThinMaterial)
@@ -186,27 +174,8 @@ struct GlassRim: View {
             let r = min(radius, min(w, h) / 2)
             guard r > 3 else { return }
             let rect = CGRect(origin: .zero, size: size).insetBy(dx: 0.6, dy: 0.6)
-            if theme.settings.surface != .glass {
-                let outline = Path(roundedRect: rect, cornerRadius: r, style: .continuous)
-                if theme.settings.surface == .matrix {
-                    ctx.stroke(outline, with: .color(theme.accent.opacity(0.46)), style: StrokeStyle(lineWidth: 1, dash: [1, 3]))
-                } else {
-                    ctx.stroke(outline, with: .color(ink.opacity(0.085)), lineWidth: 0.8)
-                }
-                return
-            }
-            ctx.stroke(Path(roundedRect: rect, cornerRadius: r), with: .linearGradient(
-                Gradient(colors: [ink.opacity(0.94), ink.opacity(0.40), ink.opacity(0.72)]),
-                startPoint: .zero, endPoint: CGPoint(x: w, y: h)), lineWidth: 0.9)
-            var glints = Path()
-            let inset: CGFloat = 3.5
-            glints.addArc(center: CGPoint(x: r, y: r), radius: r - inset,
-                          startAngle: .degrees(202), endAngle: .degrees(244), clockwise: false)
-            glints.move(to: CGPoint(x: w-r+(r-inset)*cos(.pi/9), y: h-r+(r-inset)*sin(.pi/9)))
-            glints.addArc(center: CGPoint(x: w-r, y: h-r), radius: r-inset,
-                          startAngle: .degrees(20), endAngle: .degrees(58), clockwise: false)
-            ctx.stroke(glints, with: .color(ink.opacity(0.9)), style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
-            ctx.fill(Path(ellipseIn: CGRect(x: r + 1, y: 3, width: 2, height: 2)), with: .color(ink.opacity(0.8)))
+            let outline = Path(roundedRect: rect, cornerRadius: r, style: .continuous)
+            ctx.stroke(outline, with: .color(ink.opacity(0.12)), lineWidth: 0.8)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
