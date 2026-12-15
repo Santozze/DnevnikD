@@ -95,30 +95,20 @@ import java.util.Locale
 private val Night = Color(0xFF080808)
 private val Muted = Color(0xFFC9C9C9)
 private val Blue = Color(0xFFD4D4D4)
-private val Glass = androidx.compose.runtime.compositionLocalOf { false }
-private val Panel: Color @Composable get() = if (Glass.current) Color(0xFF1E1E1E) else Color(0xFF171717)
-private val Raised: Color @Composable get() = if (Glass.current) Color(0xFF4A4A4A) else Color(0xFF3C3C3C)
-private val Mint: Color @Composable get() = if (Glass.current) Color(0xFFEDEDED) else Color(0xFFF4F4F4)
-private val Tile: Color @Composable get() = if (Glass.current) Color(0x77505050) else Panel
-private val rim: BorderStroke? @Composable get() = if (Glass.current)
-    BorderStroke(1.dp, Brush.linearGradient(listOf(Color(0x88FFFFFF), Color(0x08FFFFFF), Color(0x44CACACA))))
-    else null
+private val Panel = Color(0xFF171717)
+private val Raised = Color(0xFF303030)
+private val Mint = Color(0xFFF4F4F4)
+private val Tile = Panel
+private val rim: BorderStroke? = null
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("appearance", MODE_PRIVATE)
         setContent {
-            var glass by remember { mutableStateOf(prefs.getBoolean("glass", false)) }
-            androidx.compose.runtime.CompositionLocalProvider(Glass provides glass) {
-                EsyDTheme {
-                    Box(Modifier.fillMaxSize()) {
-                        EsyDApp { enabled ->
-                            glass = enabled
-                            prefs.edit().putBoolean("glass", enabled).apply()
-                        }
-                        if (savedInstanceState == null) EsyDIntro()
-                    }
+            EsyDTheme {
+                Box(Modifier.fillMaxSize()) {
+                    EsyDApp()
+                    if (savedInstanceState == null) EsyDIntro()
                 }
             }
         }
@@ -250,7 +240,7 @@ private fun EsyDTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun EsyDApp(setGlass: (Boolean) -> Unit) {
+private fun EsyDApp() {
     val context = LocalContext.current
     val repository = remember(context) { DiaryRepository(context) }
     val scheduleRepository = remember(context) { ScheduleRepository(context) }
@@ -360,10 +350,7 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
 
     androidx.activity.compose.BackHandler(enabled=showSchool) { showSchool=false }
     Scaffold(
-        modifier = Modifier.background(Brush.linearGradient(
-            if (Glass.current) listOf(Color(0xFF3A3A3A), Color(0xFF1C1C1C), Color(0xFF404040), Color(0xFF272727))
-            else listOf(Night, Night)
-        )),
+        modifier = Modifier.background(Night),
         containerColor = Color.Transparent,
         contentColor = Color.White,
         bottomBar = {
@@ -475,10 +462,7 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
                         Text("RADIAL FLOW   /   1.0",fontFamily=FontFamily.Monospace,modifier=Modifier.padding(12.dp),fontSize=11.sp)
                     }
                     Text("Оформление", fontWeight = FontWeight.SemiBold)
-                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !Glass.current, onClick = { setGlass(false) }, label = { Text("Material 3") })
-                        FilterChip(selected = Glass.current, onClick = { setGlass(true) }, label = { Text("Liquid Glass") })
-                    }
+                    Text("Единый стиль EsyD · чёткие поверхности и плавная навигация.", color = Muted)
                     Text("Моя школа", fontWeight = FontWeight.SemiBold)
                     Text("Подключите профиль «Сетевого города» в разделе «Моя школа».", color = Muted)
                     Text("Расписание хранится на устройстве. Подключение школьной синхронизации ещё не настроено.", color = Muted)
