@@ -245,7 +245,7 @@ private fun EsyDTheme(content: @Composable () -> Unit) {
         typography=Typography().let { it.copy(
             labelLarge=it.labelLarge.copy(fontFamily=FontFamily.Monospace),
             titleLarge=it.titleLarge.copy(fontWeight=FontWeight.Bold,letterSpacing=(-.6).sp)) },
-        content = content
+        content = { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) { content() } }
     )
 }
 
@@ -365,22 +365,11 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
             else listOf(Night, Night)
         )),
         containerColor = Color.Transparent,
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    when (selectedTab) {
-                        AppTab.GRADES -> openGrade(null)
-                        AppTab.LESSONS -> openLesson(null, selectedDay)
-                        else -> openTask(null)
-                    }
-                },
-                containerColor = Mint,
-                contentColor = Night
-            ) { Text("+", fontSize = 28.sp, fontWeight = FontWeight.Bold) }
-        },
+        contentColor = Color.White,
         bottomBar = {
-            BoxWithConstraints(Modifier.navigationBarsPadding().padding(horizontal=14.dp,vertical=6.dp)
-                .fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Panel).padding(4.dp)) {
+            Row(Modifier.navigationBarsPadding().padding(horizontal=10.dp,vertical=6.dp).fillMaxWidth(),
+                horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+            BoxWithConstraints(Modifier.weight(1f).clip(RoundedCornerShape(32.dp)).background(Panel).padding(4.dp)) {
                 val slot = maxWidth/4
                 val x by animateDpAsState(slot*selectedTab.ordinal,spring(dampingRatio=.82f),label="Morphing Navigation")
                 if(!showSchool) Box(Modifier.offset(x=x).width(slot).height(52.dp).clip(CircleShape).background(Mint))
@@ -398,6 +387,17 @@ private fun EsyDApp(setGlass: (Boolean) -> Unit) {
                         }
                     }
                 }
+            }
+            if(!showSchool) FloatingActionButton(
+                modifier=Modifier.size(50.dp).semantics { contentDescription="Добавить" },shape=CircleShape,
+                onClick={
+                    when(selectedTab) {
+                        AppTab.GRADES -> openGrade(null)
+                        AppTab.LESSONS -> openLesson(null,selectedDay)
+                        else -> openTask(null)
+                    }
+                },containerColor=Mint,contentColor=Night
+            ) { Text("+",fontSize=27.sp) }
             }
         }
     ) { inset ->
@@ -642,7 +642,7 @@ private fun ScreenColumn(
         modifier = modifier
             .fillMaxSize().imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 16.dp).padding(bottom = 78.dp),
+            .padding(horizontal = 18.dp, vertical = 16.dp).padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content
     )
