@@ -142,6 +142,10 @@ internal fun SchoolLink() {
     var status by remember { mutableStateOf("") }
     var connected by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(true) }
+    var portalLogin by remember { mutableStateOf<PortalLogin?>(null) }
+    var portalStatus by remember { mutableStateOf("") }
+    var portalSession by remember { mutableStateOf<PortalSession?>(null) }
+    val portalVault = remember { PortalVault(context) }
     fun request(action:suspend ()->Unit) {
         busy=true
         status=""
@@ -163,12 +167,31 @@ internal fun SchoolLink() {
             status=result.second+" · "+result.first
         }
     }
-    LaunchedEffect(Unit) { verify() }
+    LaunchedEffect(Unit) { verify(); portalSession = withContext(Dispatchers.IO) { runCatching { portalVault.load() }.getOrNull() } }
     Box(Modifier.fillMaxWidth().height(100.dp)) {
         FlowBackground(busy)
         Text("Сетевой город",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.titleLarge)
     }
     if(status.isNotEmpty()) Text(status)
+    Text("Подключение школьного аккаунта", style=MaterialTheme.typography.titleMedium)
+    Text("Выберите способ входа. Для авторизации откроется официальный портал.", style=MaterialTheme.typography.bodySmall)
+    SchoolProvider.values().forEach { provider ->
+        OutlinedButton(modifier=Modifier.fillMaxWidth(),enabled=portalLogin==null && !busy,onClick={
+            request { val login=withContext(Dispatchers.IO) { SchoolPortalAuth.begin(provider) }; portalLogin=login }
+        }) { Text("Войти · "+provider.title) }
+    }
+    portalSession?.let { session ->
+        Text("Подключено: "+session.provider.title)
+        Text("Сессия сохранена в защищённом хранилище Android.", style=MaterialTheme.typography.bodySmall)
+        TextButton(onClick={ portalVault.clear(); portalSession=null; portalStatus="Школьный аккаунт отключён." }) { Text("Отключить школьный аккаунт") }
+    }
+    if(portalStatus.isNotBlank()) Text(portalStatus, color=MaterialTheme.colorScheme.error)
+    portalLogin?.let { login ->
+        SchoolPortalWebLogin(login=login,onCancel={portalLogin=null},onComplete={session ->
+            scope.launch { try { withContext(Dispatchers.IO) { portalVault.save(session) }; portalSession=session; portalStatus="" }
+                catch(e:Exception) { portalStatus="Не удалось безопасно сохранить сессию: "+(e.localizedMessage ?: "ошибка") }; portalLogin=null }
+        },onError={portalStatus=it})
+    }
     if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     else if(connected) {
         Text("Данные школы доступны для просмотра. Личные записи хранятся отдельно.")
