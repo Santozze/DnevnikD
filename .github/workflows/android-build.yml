@@ -36,7 +36,15 @@ jobs:
           set -eu
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager 'platform-tools' 'emulator' 'system-images;android-34;google_apis;x86_64'
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd --name esyd --package 'system-images;android-34;google_apis;x86_64' --device pixel_5
+          avdmanager list avd
+          actual=$(find "$HOME" -name esyd.ini -print -quit)
+          test -f "$actual"
+          export ANDROID_AVD_HOME="$(dirname "$actual")"
+          emulator -list-avds
           mkdir -p screens
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd esyd -no-snapshot -no-window -no-audio -no-boot-anim -gpu swiftshader -no-metrics > emulator.log 2>&1 &
