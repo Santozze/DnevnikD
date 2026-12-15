@@ -2,7 +2,7 @@ name: EsyD mobile
 on:
   push:
     branches: [esyd-2]
-    paths: ['.github/workflows/build-ipa.yml', 'Radial.patch', 'ios-app/**', 'android-app/**']
+    paths: ['.github/workflows/build-ipa.yml', 'RadialWeek.patch', 'ios-app/**', 'android-app/**']
 permissions:
   contents: read
 jobs:
@@ -16,13 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - id: prepare
         run: |
-          if test -f Radial.patch; then
-            echo 'cdc5e72609182f439de9e6f9c9d7776cd01be079d25a7d2908597d269fc274e0  Radial.patch' | sha256sum -c -
-            git apply --index Radial.patch
-            git rm Radial.patch
+          if test -f RadialWeek.patch; then
+            echo '1add18d1f7d89159088d967b27ff40f357f03fdad216d53aeb838bd599297681  RadialWeek.patch' | sha256sum -c -
+            git apply --index RadialWeek.patch
+            git rm RadialWeek.patch
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'EsyD: Radial Flow 1.0, native UI and school profiles'
+            git commit -m 'EsyD: verify school sessions, show three weeks and fix simulator platform'
             git push origin HEAD:esyd-2
           fi
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
